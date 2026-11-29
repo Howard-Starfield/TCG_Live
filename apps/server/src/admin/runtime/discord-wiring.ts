@@ -16,6 +16,7 @@ export interface DiscordAdminOptions {
   port: number;
   runnerId: string;
   publicMatchRooms: boolean;
+  discordTokens?: AdminHandlerOptions['discordTokens'];
   persistentSessions?: boolean;
   launcher?: { instanceId: string; secret: string };
   artwork?: ArtworkStore;
@@ -94,6 +95,7 @@ export function createDiscordAdmin(options: DiscordAdminOptions): DiscordAdmin |
       return attachedController.openSignup(id, expectedId, async game => { await options.artwork?.selectGame(game); },
         options.prepareSignupChannel);
     } } : {}),
+    discordTokens: options.discordTokens,
     ...(options.persistentSessions ? { persistentSessions: true } : {}),
     ...(options.launcher ? { launcher: options.launcher } : {}),
     ...(options.evidence ? { evidence: options.evidence } : {}),

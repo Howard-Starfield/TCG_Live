@@ -1,6 +1,7 @@
 import type { SetupCapabilityDto, SetupChannelDto, SetupCheckDto, SetupGuildDto, SetupMatchRoomsDto, SetupSelectionDto, SetupStatusDto, TournamentRolesEnsureResultDto } from '@tcg-live/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAdminData } from '../../data';
+import { DiscordTokenSettings } from './DiscordTokenSettings';
+import { useAdminData, useSession } from '../../data';
 import { Button, Field, Input, Select, Switch } from '../../ui';
 import { BrandMark } from '../shell/BrandMark';
 import { BotSetupGuide } from '../bot-permissions/BotSetupGuide';
@@ -41,6 +42,7 @@ function readinessRows(check: SetupCheckDto | null, selection: SetupSelectionDto
 
 /** First-start flow; mounted only when the authenticated server marks this a setup session. */
 export function SetupWizard() {
+  const { session } = useSession();
   const { api } = useAdminData();
   const [step, setStep] = useState(0);
   const [status, setStatus] = useState<SetupStatusDto | null>(null);
@@ -154,6 +156,7 @@ export function SetupWizard() {
         {frozen && <p className="rounded-md bg-sunken p-3 text-sm text-fg-muted">
           Active event {status.activeEventId} is preserved. Server, channels, organizer and room mode are locked.</p>}
         {step === 0 && <section aria-label="Server" className="space-y-4">
+          {session?.discordTokenManagement && <DiscordTokenSettings />}
           <Field label="Discord server" required description="Servers the bot belongs to are shown here.">
             <Select value={selection.guildId} disabled={frozen} onChange={event => onGuild(event.target.value)}>
               <option value="">Choose a server</option>

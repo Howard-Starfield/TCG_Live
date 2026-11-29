@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dataFile } from '../portable.js';
 import type { SetupSelectionDto, TournamentRoleIdsDto } from '@tcg-live/core';
 
 export type GuideState = { channelId: string; messageId: string | null; pending: boolean };
@@ -18,8 +18,7 @@ export interface SetupProfile {
 export const DEFAULT_SWITCHES: Readonly<LocalSwitches> = Object.freeze({ dashboardActions: true, voiceMonitoring: false });
 
 // The source and compiled module are both four directories below the repository root.
-export const DEFAULT_SETUP_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
-  '../../../../data/discord-setup.json');
+export const DEFAULT_SETUP_PATH = dataFile('discord-setup.json');
 const EMPTY: SetupProfile = { selection: null, guide: null, completed: false };
 const PROFILE_KEYS = new Set(['completed', 'guide', 'selection', 'version', 'settings', 'roles']);
 /** Saves to one file never interleave inside this process (setup and settings both read, then write). */

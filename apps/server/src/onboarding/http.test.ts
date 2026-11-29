@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { configuredToken, DiscordTokenStore } from './token-store.js';
 import { test } from 'node:test';
 import type { SetupService } from './service.js';
 import { call, login, startHarness, waitFor } from '../admin/http/test-support.js';
@@ -60,4 +64,36 @@ test('setup hands over even when the client disconnects before the finish reply'
     await new Promise(resolve => setTimeout(resolve, 50));
     assert.equal(handovers, 2);
   } finally { await harness.stop(); }
+});
+
+test('token settings protect writes and expose only a masked saved value across restarts', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'tcg-token-test-'));
+  const store = new DiscordTokenStore(root, null);
+  const harness = await startHarness({ mode: 'discord', discordTokens: store });
+  const url = '/api/v1/discord-token';
+  const replacement = 'ABCD.synthetic-secret.1234';
+  const body = JSON.stringify({ token: replacement });
+  try {
+    assert.equal((await call(harness.port, url)).status, 401);
+    assert.equal((await call(harness.port, url, { method: 'POST', body })).status, 401);
+    const token = await login(harness);
+    const post = (payload: string) => call(harness.port, url, { method: 'POST', token, body: payload });
+    assert.equal((await call(harness.port, url, { method: 'POST', token, body, origin: false })).status, 403);
+    assert.equal((await post(JSON.stringify({ token: 'invalid value' }))).status, 400);
+    assert.deepEqual(store.status(), { preview: null, restartRequired: false });
+    assert.equal(new DiscordTokenStore(root, 'short').status().preview, '••••••');
+    const saved = await post(body);
+    assert.equal(saved.status, 200);
+    const masked = { preview: 'ABCD••••••1234', restartRequired: true };
+    assert.deepEqual(saved.json(), masked);
+    const get = await call(harness.port, url, { token });
+    assert.deepEqual(get.json(), masked);
+    assert.equal(get.headers['cache-control'], 'no-store');
+    const active = configuredToken(root, 'previous');
+    assert.equal(active, replacement);
+    assert.deepEqual(new DiscordTokenStore(root, active).status(), { ...masked, restartRequired: false });
+  } finally {
+    await harness.stop();
+    await rm(root, { recursive: true, force: true });
+  }
 });

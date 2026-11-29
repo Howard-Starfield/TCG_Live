@@ -9,6 +9,7 @@ import { localSettingsRoutes } from '../../onboarding/settings.js';
 import { AUDIT_PAGE_LIMIT, type Capability, type SessionDto, type SessionGrantDto } from '@tcg-live/core';
 import { sessionCapabilities } from '../commands.js';
 import type { AdminHandler, AdminHandlerOptions } from '../mount.js';
+import { portableControls } from '../../portable.js';
 import { readEmptyBody, readJsonBody, readLoginBody, strictObject } from './body.js';
 import { commandRoutes } from './routes-commands.js';
 import { fail, HttpError, sendJson, sendNoContent, unavailable } from './respond.js';
@@ -113,6 +114,8 @@ export function createAdminHttp(options: AdminHandlerOptions, internals: AdminHt
     return link;
   }
 
+  const portable = options.mode === 'discord' && options.launcher ? portableControls : null;
+
   function describe(session: Session): SessionDto {
     return {
       principal: { kind: 'local', id: 'local-admin', label: 'Local admin' },
@@ -122,6 +125,8 @@ export function createAdminHttp(options: AdminHandlerOptions, internals: AdminHt
       commandsEnabled: commandsNow(),
       ...(options.launchDemo ? { demoAvailable: true } : {}),
       ...(options.persistentSessions && options.mode === 'discord' ? { persistent: true as const } : {}),
+      ...(portable ? { portable: true as const } : {}),
+      ...(options.discordTokens ? { discordTokenManagement: true as const } : {}),
       ...(options.setup ? { setup: true as const } : {}),
       ...(options.artwork ? { artwork: true as const } : {}),
       ...(options.tournaments ? { tournaments: true as const } : {}),
@@ -133,6 +138,21 @@ export function createAdminHttp(options: AdminHandlerOptions, internals: AdminHt
   }
 
   const routes: Route[] = [
+    ...(portable ? [{ pattern: /^\/api\/v1\/portable\/quit$/, methods: {
+      POST: { access: 'session' as const, run: async ({ request, response }: Context) => {
+        await readEmptyBody(request);
+        response.once('finish', () => portable.quit());
+        sendNoContent(response);
+      } }
+    } }, { pattern: /^\/api\/v1\/portable\/update$/, methods: {
+      GET: { access: 'session' as const, run: async ({ response }: Context) => sendJson(response, 200, portable.status()) },
+      POST: { access: 'session' as const, run: async ({ request, response }: Context) => {
+        const { version } = strictObject(await readJsonBody(request), ['version']);
+        try { await portable.install(version); }
+        catch { throw new HttpError(409, 'conflict', 'Could not install this update. Try again.'); }
+        sendJson(response, 200, portable.status());
+      } }
+    } }] satisfies Route[] : []),
     { pattern: /^\/api\/v1\/session$/, methods: {
       GET: { access: 'session', run: async ({ response, session }) => sendJson(response, 200, describe(session!)) },
       POST: { access: 'public', run: async ({ request, response }) => {
@@ -213,6 +233,16 @@ export function createAdminHttp(options: AdminHandlerOptions, internals: AdminHt
     { pattern: /^\/api\/v1\/stream$/, methods: {
       GET: { access: 'dashboard.read', run: ({ request, response, session }) => streams.open(request, response, session!) }
     } },
+    ...(options.discordTokens ? [{
+      pattern: /^\/api\/v1\/discord-token$/, methods: {
+        GET: { access: 'session' as const, run: async ({ response }: Context) =>
+          sendJson(response, 200, options.discordTokens!.status()) },
+        POST: { access: 'session' as const, run: async ({ request, response }: Context) => {
+          const body = strictObject(await readJsonBody(request), ['token']);
+          sendJson(response, 200, options.discordTokens!.save(body.token));
+        } }
+      }
+    }] satisfies Route[] : []),
     ...(options.setup ? [
       { pattern: /^\/api\/v1\/setup$/, methods: {
         GET: { access: 'session' as const, run: async ({ response }: Context) => sendJson(response, 200, await options.setup!.status()) }

@@ -1,3 +1,4 @@
+import { dataFile } from '../portable.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants as fsConstants, existsSync, readFileSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile, unlink } from 'node:fs/promises';
@@ -23,7 +24,7 @@ const contentTypes = { gif: 'image/gif', png: 'image/png', jpg: 'image/jpeg' } a
 const gameSet = new Set<string>(ARTWORK_GAMES);
 const slotSet = new Set<string>(ARTWORK_SLOTS);
 const defaultsRoot = fileURLToPath(new URL('../../assets/games/', import.meta.url));
-export const DEFAULT_ARTWORK_DIR = fileURLToPath(new URL('../../../../data/artwork/', import.meta.url));
+export const DEFAULT_ARTWORK_DIR = dataFile('artwork');
 
 export function artworkGame(value: string): ArtworkGame {
   if (!gameSet.has(value)) throw new ArtworkInputError('Choose a supported game.');

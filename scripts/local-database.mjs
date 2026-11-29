@@ -272,16 +272,26 @@ async function provision(record, clientFactory) {
   });
 }
 
-async function initialize(record, dataDirectory, binDirectory, run, logFile) {
+async function initialize(record, dataDirectory, binDirectory, run, logFile, retrySharing = false) {
   const scratch = await mkdtemp(path.join(os.tmpdir(), 'tcg-pg-init-'));
   const pwfile = path.join(scratch, 'password');
   try {
     await writeFile(pwfile, record.adminPassword + '\n', { flag: 'wx', mode: 0o600 });
     try {
-      await run(path.join(binDirectory, 'initdb.exe'),
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await run(path.join(binDirectory, 'initdb.exe'),
         ['-D', dataDirectory, '--username=' + record.adminUser,
           '--auth-host=scram-sha-256', '--auth-local=scram-sha-256',
           '--encoding=UTF8', '--pwfile=' + pwfile], 60_000, logFile);
+          break;
+        } catch (error) {
+          const tail = (await readFile(logFile, 'utf8').catch(() => '')).slice(-2500);
+          const empty = await readdir(dataDirectory).then(files => !files.length, cause => cause.code === 'ENOENT');
+          if (!retrySharing || attempt >= 3 || !empty || !/being used by another process|0xC0000043/i.test(tail)) throw error;
+          await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+        }
+      }
       await writeFile(path.join(dataDirectory, INIT_MARKER), new Date().toISOString() + '\n');
     } catch { throw new Error('The local PostgreSQL initialization failed; saved credentials were preserved. See .local/postgresql/initdb.log.'); }
   } finally {
@@ -316,7 +326,7 @@ async function clusterState(dataDirectory) {
  * Only this checkout's verified data/postgres cluster is started. An explicit
  * unrelated DATABASE_URL is left entirely to the caller.
  */
-export async function ensureLocalDatabase({ root, env = process.env, dependencies = {} }) {
+export async function ensureLocalDatabase({ root, env = process.env, dependencies = {}, portableLayout = false }) {
   const projectRoot = path.resolve(root);
   const dataDirectory = path.join(projectRoot, DATA_RELATIVE);
   const metadataPath = path.join(projectRoot, 'data', 'local-database.json');
@@ -374,7 +384,7 @@ export async function ensureLocalDatabase({ root, env = process.env, dependencie
     };
     await mkdir(path.dirname(dataDirectory), { recursive: true });
     await saveManagedRecord(metadataPath, record, projectRoot);
-    await initialize(record, dataDirectory, binDirectory, run, initdbLog);
+    await initialize(record, dataDirectory, binDirectory, run, initdbLog, portableLayout);
   } else if (source === 'managed') {
     const state = await clusterState(dataDirectory);
     if (state === 'incomplete') {
@@ -385,13 +395,20 @@ export async function ensureLocalDatabase({ root, env = process.env, dependencie
       catch { throw new Error('Partial PostgreSQL data could not be moved aside; it was not reinitialized.'); }
       process.stderr.write(`TCG Live: an interrupted PostgreSQL setup was moved to data/${path.basename(aside)}.\n`);
     }
-    if (state !== 'complete') await initialize(record, dataDirectory, binDirectory, run, initdbLog);
+    if (state !== 'complete') await initialize(record, dataDirectory, binDirectory, run, initdbLog, portableLayout);
   }
   await assertOwnedDirectory(dataDirectory);
-  await verifyVersion(dataDirectory, binDirectory, run);
+  for (let attempt = 0; ; attempt++) {
+    try { await verifyVersion(dataDirectory, binDirectory, run); break; }
+    catch (error) {
+      if (!portableLayout || attempt >= 3 || error.message === VERSION_ERROR) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+    }
+  }
   const startError = () => new Error('The managed PostgreSQL cluster could not be started; review .local/postgresql/server.log and pg_ctl.log.');
   const startCluster = port => run(path.join(binDirectory, 'pg_ctl.exe'),
-    ['-D', dataDirectory, '-l', path.join(projectRoot, '.local', 'postgresql', 'server.log'),
+    ['-D', dataDirectory, ...(portableLayout ? ['-p', path.join(binDirectory, 'postgres.exe')] : []),
+      '-l', path.join(projectRoot, '.local', 'postgresql', 'server.log'),
       '-o', `-h ${HOST} -p ${port}`, '-w', '-t', '120', 'start'], 135_000, pgCtlLog);
   const wasOccupied = await isOccupied(record.port);
   if (!wasOccupied) {
@@ -411,9 +428,16 @@ export async function ensureLocalDatabase({ root, env = process.env, dependencie
   }
   try { await verifyOwnership(record, dataDirectory, clientFactory); }
   catch { throw new Error(wasOccupied ? PORT_ERROR : OWNERSHIP_ERROR); }
-  if (source === 'managed' || !source) await provision(record, clientFactory);
+  if ((source === 'managed' && !record.adoptedLegacy) || !source) await provision(record, clientFactory);
   try { await verifyApp(record, clientFactory); }
   catch { throw new Error(CREDENTIAL_ERROR); }
+  if (portableLayout && source === 'legacy' && !metadata) {
+    // Convert only after verifying the original absolute path, server identity and credentials.
+    await saveManagedRecord(metadataPath, { version: 1, marker: MARKER, adoptedLegacy: true,
+      host: HOST, port: record.port, database: record.database, adminUser: record.adminUser,
+      adminPassword: record.adminPassword, user: record.user, password: record.password,
+      dataDirectory: DATA_RELATIVE, binDirectory: BIN_RELATIVE }, projectRoot);
+  }
   if (!explicit) env.DATABASE_URL = connectionUrl(record);
   return { managed: true, port: Number(record.port), dataDirectory, binDirectory,
     started: !wasOccupied };

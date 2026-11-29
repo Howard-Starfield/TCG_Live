@@ -32,7 +32,8 @@ const channels = [
 
 function mountSetup(status: object, check = ready) {
   return renderConsole({ setup: server => {
-    server.always('GET /session', () => json(200, { ...sessionFixture, setup: true }));
+    server.always('GET /session', () => json(200, { ...sessionFixture, setup: true, discordTokenManagement: true }));
+    server.always('GET /discord-token', () => json(200, { preview: 'ABCD••••••1234', restartRequired: false }));
     server.always('GET /setup', () => json(200, status));
     server.always('GET /setup/guilds', () => json(200, guilds));
     server.always('GET /setup/channels', () => json(200, channels));
@@ -46,6 +47,8 @@ it('guided setup chooses server, signup channel and a room category, checks read
   const { server } = mountSetup({ prerequisite: null, activeEventId: null, selection: null,
     frozen: false, botName: 'BoBoAssist', check: null, openingDashboard: false }, roomsReady);
   expect(await screen.findByRole('heading', { name: 'Connect your tournament' })).toBeInTheDocument();
+  expect(await screen.findByText('ABCD••••••1234')).toBeVisible();
+  expect(screen.getByLabelText('Replacement token')).toHaveValue('');
   await user.selectOptions(await screen.findByRole('combobox', { name: /Discord server/ }), ids[0]!);
   expect(screen.getByRole('textbox', { name: /Organizer Discord ID/ })).toHaveValue(ids[4]);
   await user.click(screen.getByRole('button', { name: 'Next: channels' }));
@@ -310,4 +313,23 @@ it('step 3 shows a room settings problem without failing setup', async () => {
   const rooms = await screen.findByRole('alert', { name: 'Match rooms' });
   expect(rooms).toHaveTextContent('The bot needs Manage Channels to create the category.');
   expect(screen.getByText('Setup complete. Opening dashboard…')).toBeInTheDocument();
+});
+
+it('opens token management from the dashboard, submits a masked input and clears it after saving', async () => {
+  const user = userEvent.setup();
+  renderConsole({ setup: server => {
+    server.always('GET /session', () => json(200, { ...sessionFixture, discordTokenManagement: true }));
+    server.always('GET /discord-token', () => json(200, { preview: null, restartRequired: false }));
+    server.always('POST /discord-token', () => json(200, { preview: 'ABCD••••••1234', restartRequired: true }));
+  } });
+  await user.click(await screen.findByRole('button', { name: /Theme and account/ }));
+  await user.click(await screen.findByRole('menuitem', { name: /Discord bot token/ }));
+  expect(await screen.findByText('No token configured.')).toBeVisible();
+  const input = screen.getByLabelText('New bot token');
+  expect(input).toHaveAttribute('type', 'password');
+  await user.type(input, 'ABCD.synthetic-secret.1234');
+  await user.click(screen.getByRole('button', { name: 'Save token' }));
+  expect(await screen.findByText('ABCD••••••1234')).toBeVisible();
+  expect(input).toHaveValue('');
+  expect(screen.getByText(/restart TCG Live/)).toBeVisible();
 });

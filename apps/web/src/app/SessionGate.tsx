@@ -1,5 +1,6 @@
 import { useSession } from '../data';
 import { LoginScreen } from '../features/shell/LoginScreen';
+import { UpdateNotice } from '../features/shell/UpdateNotice';
 import { Shell } from '../features/shell/Shell';
 import { SetupWizard } from '../features/setup/SetupWizard';
 
@@ -7,6 +8,7 @@ import { SetupWizard } from '../features/setup/SetupWizard';
 export function SessionGate() {
   const session = useSession();
   if (session.status === 'signed-in' && session.session)
-    return session.session.setup ? <SetupWizard /> : <Shell session={session.session} />;
+    return <>{session.session.setup ? <SetupWizard /> : <Shell session={session.session} />}
+      {session.session.portable && <UpdateNotice />}</>;
   return <LoginScreen />;
 }

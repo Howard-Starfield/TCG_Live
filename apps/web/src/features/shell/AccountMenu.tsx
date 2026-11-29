@@ -1,13 +1,15 @@
 import { BookOpen, FlaskConical, Images, Laptop, Link2, LogOut, Moon, ShieldAlert, ShieldCheck, Sun } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useAdminData, useSession } from '../../data';
-import { ConfirmDialog, Menu, useToast, type MenuEntry, type Placement, type TriggerProps } from '../../ui';
+import { ConfirmDialog, Dialog, Menu, useToast, type MenuEntry, type Placement, type TriggerProps } from '../../ui';
 import { useConsolePreferences } from '../../app/preferences';
 import { ArtworkDialog } from '../artwork/ArtworkDialog';
 import { ModerationSettings } from '../moderation/ModerationSettings';
 import { useModerationAccess } from '../moderation/api';
 import { useAdminToolsAccess } from '../admin-tools/api';
 import { useShell } from './model';
+
+import { DiscordTokenSettings } from '../setup/DiscordTokenSettings';
 
 export interface AccountMenuProps {
   trigger: (props: TriggerProps) => ReactNode;
@@ -23,6 +25,8 @@ export function AccountMenu({ trigger, placement = 'bottom-end' }: AccountMenuPr
   const [confirming, setConfirming] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
+  const [quitOpen, setQuitOpen] = useState(false);
+  const [tokensOpen, setTokensOpen] = useState(false);
   const hasArtwork = session.session?.artwork === true;
   const hasModeration = useModerationAccess();
   const [moderationOpen, setModerationOpen] = useState(false);
@@ -66,6 +70,7 @@ export function AccountMenu({ trigger, placement = 'bottom-end' }: AccountMenuPr
     { id: 'theme-dark', label: 'Dark', checked: preferences.theme === 'dark', onSelect: () => update({ theme: 'dark' }) },
     { id: 'theme-system', label: 'System', checked: preferences.theme === 'system', onSelect: () => update({ theme: 'system' }) },
     { type: 'separator', id: 'sep-1' },
+    ...(session.session?.discordTokenManagement ? [{ id: 'discord-token', label: 'Discord bot token…', onSelect: () => setTokensOpen(true) }] : []),
     ...(hasArtwork ? [{ id: 'artwork', label: 'Game artwork…', textValue: 'Game artwork', icon: <Images />,
       onSelect: () => setArtworkOpen(true) }] : []),
     ...(hasModeration ? [{ id: 'moderation', label: 'Moderation & evidence…', textValue: 'Moderation and evidence', icon: <ShieldAlert />,
@@ -79,15 +84,21 @@ export function AccountMenu({ trigger, placement = 'bottom-end' }: AccountMenuPr
       shortcut: ['?'], onSelect: () => shell.showCapabilities() },
     { id: 'rotate', label: 'Rotate console link…', textValue: 'Rotate console link', icon: <Link2 />, onSelect: () => setConfirming(true) },
     { type: 'separator', id: 'sep-2' },
+    ...(session.session?.portable ? [{ id: 'quit', label: 'Quit TCG Live…', onSelect: () => setQuitOpen(true) }] : []),
     { id: 'sign-out', label: 'Sign out', icon: <LogOut />, onSelect: () => { void session.logout(); } }
   ];
 
   return (
     <>
       <Menu label="Account and theme" items={items} trigger={trigger} placement={placement} />
+      {tokensOpen && <Dialog open onClose={() => setTokensOpen(false)} title="Manage Discord bot token"><DiscordTokenSettings /></Dialog>}
       {hasArtwork && <ArtworkDialog open={artworkOpen} onClose={() => setArtworkOpen(false)} />}
       {hasModeration && <ModerationSettings open={moderationOpen} onClose={() => setModerationOpen(false)}
         {...(hasAdminTools ? { onOpenAdminTools: () => { setModerationOpen(false); shell.showAdminTools(); } } : {})} />}
+      <ConfirmDialog open={quitOpen} onCancel={() => setQuitOpen(false)}
+        onConfirm={() => { void api.request('POST', '/portable/quit', { body: {} }).then(() => setQuitOpen(false),
+          () => toast.show({ title: 'Could not quit TCG Live', tone: 'danger' })); }}
+        confirmLabel="Quit" title="Quit TCG Live?" description="Stops the bot and its local database. You can reopen the dashboard from TCG Live.exe." />
       <ConfirmDialog open={confirming} onCancel={() => setConfirming(false)} onConfirm={() => { void rotate(); }}
         pending={rotating} confirmLabel="Rotate link" title="Rotate the console link?"
         description="The bot prints a fresh console link in its terminal and the current link stops working. Tabs that are already signed in stay signed in." />

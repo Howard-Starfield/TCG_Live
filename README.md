@@ -2,11 +2,21 @@
 
 This repository contains the local foundation for TCG Live: a loopback health server, a four-player database rehearsal, and an optional private Discord adapter. Default `dev` startup runs only the health server on `127.0.0.1`.
 
-## Windows one-click startup
+## Portable Windows release
+
+Download the Windows x64 ZIP from [TCG Live releases](https://github.com/Howard-Starfield/TCG_Live/releases), extract the entire archive into a writable folder, and open **TCG Live.exe**. You can create a desktop shortcut to that file. The ZIP includes the built dashboard, Node and PostgreSQL.
+
+The launcher checks for a stable release at startup and once a day while open. Choose **Install update** in the bottom-left **New version available** notice to download and verify the signed release. It takes effect on the next launch. **Later** dismisses the offer for the current dashboard view. An offline launch still opens the local app.
+
+Choose **Quit TCG Live** from the tray icon and wait for the icon to disappear before copying the folder. The portable launcher stops the database it started. If you supplied a separate database or already had PostgreSQL running, manage that database separately. Back up the whole folder, including hidden files. It contains private Discord and database credentials.
+
+To adopt a source installation, first stop the bot and its database, back up the folder, then extract the release into that same folder and launch it once there. The launcher validates legacy database credentials at their original path and saves relative paths for subsequent moves.
+
+## Windows source-folder startup
 
 On x64 Windows 10/11, extract the project into a writable folder and double-click **Start TCG Live.bat**. First launch downloads checksum-pinned private Node/npm and PostgreSQL when needed, installs application dependencies, creates its local database and applies the supported schema updates. Later launches reuse the installation and start the database if stopped. Internet is needed for missing downloads; no separate PostgreSQL service or global PATH changes are required. If PostgreSQL reports a missing Microsoft runtime, startup downloads the pinned, Microsoft-signed Visual C++ installer and Windows may request administrator approval. A denied prompt or required reboot is reported instead of bypassed.
 
-The bot token and Discord permissions still belong to the organizer: put the token in the ignored `.env` settings file, invite the bot to your server, then use dashboard onboarding to select channels. The first launch creates `.env` from the blank example only if it does not exist. Existing settings are preserved. This is a source-folder bootstrap, not a signed Setup.exe installer; clean Windows VM/UAC verification remains on the release test list.
+The bot token and Discord permissions still belong to the organizer: invite the bot to your server and enter its token in onboarding, then select channels. To replace it later, open **Theme and account → Discord bot token**. Both screens show only a masked preview. Stop and restart TCG Live after saving a token. The guided launcher stores the replacement in the private settings file `.env.discord-token` in the project folder and prefers it to the environment or `.env`. Include this file in protected backups. The first launch creates `.env` from the blank example only if it does not exist. Existing settings are preserved. This is a source-folder bootstrap, not a signed Setup.exe installer; clean Windows VM/UAC verification remains on the release test list.
 
 ## Developer requirements
 

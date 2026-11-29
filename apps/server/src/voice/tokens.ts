@@ -1,3 +1,4 @@
+import { dataFile } from '../portable.js';
 // Helper voice-bot tokens, stored only in a local file (data/voice-bots.json, mode 0600, temp+rename).
 // Tokens never reach PostgreSQL, logs, error messages or API responses: every public method returns
 // summaries or token-free reports, and only getTokens() (for the voice runtime) returns secrets. Calls to
@@ -17,7 +18,7 @@ import { readableText, SNOWFLAKE, UUID } from '../ops/http.js';
 import { broadPermissionWarnings, discordHelperApi, offlineHelperApi, type HelperDiscordApi } from './helper-api.js';
 import { helperInviteUrl } from './pool.js';
 
-export const DEFAULT_VOICE_BOTS_FILE = fileURLToPath(new URL('../../../../data/voice-bots.json', import.meta.url));
+export const DEFAULT_VOICE_BOTS_FILE = dataFile('voice-bots.json');
 
 export interface VoiceBotSummary {
   id: string; label: string; userId: string | null; addedAtMs: number;
