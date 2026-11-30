@@ -10,6 +10,7 @@ export interface PortableControls {
   status(): PortableUpdateDto;
   install(version: unknown): Promise<void>;
   quit(): void;
+  restart(): void;
 }
 export let portableControls: PortableControls | null = null;
 export function attachPortableControls(controls: PortableControls) { portableControls = controls; }

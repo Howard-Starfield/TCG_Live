@@ -9,6 +9,7 @@ it('offers the release and waits for consent before installing for the next laun
   const offer = { current: '1.0.0', version: '1.1.0', state: 'available' };
   const { server } = renderConsole({ setup: server => {
     server.always('GET /session', () => json(200, { ...sessionFixture, portable: true }));
+    server.always('POST /portable/restart', () => json(200, {}));
     server.always('GET /portable/update', () => json(200, offer));
     server.always('POST /portable/update', () => json(200, { ...offer, state: 'installed' }));
   } });
@@ -16,5 +17,8 @@ it('offers the release and waits for consent before installing for the next laun
   expect(server.callsTo('POST /portable/update')).toHaveLength(0);
   await user.click(screen.getByRole('button', { name: 'Install update' }));
   expect(await screen.findByText('Update installed')).toBeVisible();
+  expect(server.callsTo('POST /portable/restart')).toHaveLength(0);
+  await user.click(screen.getByRole('button', { name: 'Restart and reopen dashboard' }));
+  expect(server.callsTo('POST /portable/restart')[0]?.body).toEqual({ version: '1.1.0' });
   expect(server.callsTo('POST /portable/update')[0]?.body).toEqual({ version: '1.1.0' });
 });

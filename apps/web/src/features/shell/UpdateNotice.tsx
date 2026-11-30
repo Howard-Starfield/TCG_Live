@@ -20,6 +20,12 @@ export function UpdateNotice() {
   if (!update?.version || update.version === dismissed) return null;
   const pending = busy || update.state === 'installing';
   const installed = update.state === 'installed';
+  const restart = async () => {
+    setBusy(true);
+    setFailed(false);
+    try { await api.request('POST', '/portable/restart', { body: { version: update.version } }); }
+    catch { setBusy(false); setFailed(true); }
+  };
   const install = async () => {
     setBusy(true);
     setFailed(false);
@@ -29,12 +35,13 @@ export function UpdateNotice() {
   };
   return <aside aria-label="Software update" className="fixed bottom-4 left-4 z-50 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-raised p-4 shadow-raised sm:w-80">
     <p role="status" className="font-semibold">{installed ? 'Update installed' : 'New version available'}</p>
-    <p className="my-2 text-sm text-fg-muted">{installed ? 'Quit TCG Live from the Windows tray and reopen it when you finish.' :
+    <p className="my-2 text-sm text-fg-muted">{installed ? busy ? 'Restarting TCG Live. The dashboard will reopen when ready.' : 'Restart when your tournament is finished. The bot will briefly disconnect.' :
       'Install TCG Live ' + update.version + ' for your next launch? Your current session stays open.'}</p>
-    {(failed || update.state === 'failed') && <p role="alert">Installation failed. You can retry.</p>}
+    {(failed || update.state === 'failed') && <p role="alert">{installed ? 'Restart request failed. You can retry or relaunch from the tray.' : 'Installation failed. You can retry.'}</p>}
     <div className="flex gap-2">
+      {installed && <Button variant="primary" disabled={pending} onClick={() => void restart()}>Restart and reopen dashboard</Button>}
       {!installed && <Button variant="primary" disabled={pending} onClick={() => void install()}>{pending ? 'Installing…' : 'Install update'}</Button>}
-      <Button variant="ghost" disabled={pending} onClick={() => dismiss(update.version!)}>{installed ? 'Dismiss' : 'Later'}</Button>
+      <Button variant="ghost" disabled={pending} onClick={() => dismiss(update.version!)}>Later</Button>
     </div>
   </aside>;
 }

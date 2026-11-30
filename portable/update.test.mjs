@@ -30,3 +30,33 @@ test('reject invalid signatures, old versions and changed archive bytes before s
     assert.equal(await readFile(path.join(root,'current.txt'),'utf8'),'1.0.0');
   } finally { await rm(root,{ recursive:true,force:true }); }
 });
+
+test('a late release check cannot re-enable install during the download', async () => {
+  const root = await mkdtemp(path.join(tmpdir(),'tcg-race-'));
+  const keys = generateKeyPairSync('ed25519');
+  const version = '1.2.0', size = 1, sha256 = '0'.repeat(64);
+  const signature = sign(null,Buffer.from([version,size,sha256].join('\n')),keys.privateKey).toString('base64');
+  const feed = Promise.withResolvers(), download = Promise.withResolvers(), started = Promise.withResolvers();
+  let hold = false;
+  const updater = createUpdates({ root, current:'1.1.0', publicKey:keys.publicKey, fetchImpl:async url => {
+    if (url.endsWith('/latest')) { if (hold) await feed.promise; return Response.json({tag_name:'v'+version}); }
+    if (url.endsWith('.json')) return Response.json({ version,size,sha256,signature });
+    started.resolve();
+    await download.promise;
+    return new Response('x');
+  } });
+  try {
+    await mkdir(path.join(root,'versions'));
+    await updater.check();
+    hold = true;
+    const check = updater.check();
+    const install = assert.rejects(updater.install(version));
+    await started.promise;
+    feed.resolve();
+    await check;
+    assert.equal(updater.status().state,'installing');
+    await assert.rejects(updater.install(version));
+    download.resolve();
+    await install;
+  } finally { await rm(root,{ recursive:true,force:true }); }
+});

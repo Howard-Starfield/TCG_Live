@@ -6,7 +6,7 @@ This repository contains the local foundation for TCG Live: a loopback health se
 
 Download the Windows x64 ZIP from [TCG Live releases](https://github.com/Howard-Starfield/TCG_Live/releases), extract the entire archive into a writable folder, and open **TCG Live.exe**. You can create a desktop shortcut to that file. The ZIP includes the built dashboard, Node and PostgreSQL.
 
-The launcher checks for a stable release at startup and once a day while open. Choose **Install update** in the bottom-left **New version available** notice to download and verify the signed release. It takes effect on the next launch. **Later** dismisses the offer for the current dashboard view. An offline launch still opens the local app.
+The launcher checks for a stable release at startup and once a day while open. Choose **Install update** in the bottom-left **New version available** notice to download and verify the signed release. Choose **Restart and reopen dashboard** to stop the bot cleanly and open the updated dashboard, or choose **Later** to continue until your next launch. When upgrading from 1.0.0, quit and reopen once to activate the new updater. **Later** dismisses the offer for the current dashboard view. An offline launch still opens the local app.
 
 Choose **Quit TCG Live** from the tray icon and wait for the icon to disappear before copying the folder. The portable launcher stops the database it started. If you supplied a separate database or already had PostgreSQL running, manage that database separately. Back up the whole folder, including hidden files. It contains private Discord and database credentials.
 

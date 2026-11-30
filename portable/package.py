@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(dir=cache) as tmp:
             shutil.copy2(src, dest)
     for rel in ['apps/server/dist','apps/server/assets','apps/server/package.json','apps/web/dist','database/migrations',
                 'scripts/guided-launch.mjs','scripts/dependencies.mjs','scripts/local-database.mjs',
-                'portable/run.mjs','portable/updates.mjs','portable/release-public.pem','.env.example']:
+                'portable/run.mjs','portable/reopen.mjs','portable/updates.mjs','portable/release-public.pem','.env.example']:
         copy(rel)
     core = app / 'node_modules/@tcg-live/core'
     core.mkdir(parents=True)
@@ -90,6 +90,8 @@ with tempfile.TemporaryDirectory(dir=cache) as tmp:
     csc = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     subprocess.run([csc,'/nologo','/target:winexe','/platform:x64','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
                     '/out:'+str(package/'TCG Live.exe'),root/'portable/Launcher.cs'],check=True)
+    subprocess.run([csc,'/nologo','/target:winexe','/platform:x64','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
+                    '/out:'+str(app/'portable/Host.exe'),root/'portable/Host.cs'],check=True)
     target = out / ('TCG-Live-'+version+'-Windows-x64.zip')
     with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
         for file in package.rglob('*'):

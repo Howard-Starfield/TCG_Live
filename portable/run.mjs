@@ -1,5 +1,7 @@
 import path from 'node:path';
-import { readFile, mkdir, copyFile, constants } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { readFile, mkdir, copyFile, constants, rename, writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { claimOrReuse, prepareSchema } from '../scripts/guided-launch.mjs';
 import { ensureLocalDatabase, runQuietCommand } from '../scripts/local-database.mjs';
@@ -8,6 +10,14 @@ import { createUpdates } from './updates.mjs';
 const app = fileURLToPath(new URL('../', import.meta.url));
 const root = path.resolve(app, '../..');
 async function start() {
+  // Compatibility bridge for the original 1.0.0 EXE, which invokes this script directly.
+  if (!process.argv.includes('--hosted')) {
+    const args = process.argv.includes('--no-browser') ? ['--no-browser'] : [];
+    const host = spawn(path.join(app, 'portable', 'Host.exe'), args, { detached: true, stdio: 'ignore', cwd: root });
+    await new Promise((resolve, reject) => { host.once('spawn', resolve); host.once('error', reject); });
+    host.unref();
+    return;
+  }
   process.chdir(root);
   process.env.TCG_PORTABLE_ROOT = root;
   try { await copyFile(path.join(app, '.env.example'), path.join(root, '.env'), constants.COPYFILE_EXCL); }
@@ -20,6 +30,7 @@ async function start() {
     ...(noBrowser ? { openBrowser() {} } : {}) });
   if (claim.reused) return;
   let live, database, timer;
+  let restart = false;
   let quit;
   const stopped = new Promise(resolve => { quit = resolve; });
   process.stdin.once('end', quit);
@@ -32,12 +43,36 @@ async function start() {
     void updates.check();
     timer = setInterval(() => void updates.check(), 24 * 3600000);
     const { attachPortableControls } = await import('../apps/server/dist/portable.js');
-    attachPortableControls({ ...updates, quit });
+    attachPortableControls({ ...updates, quit, restart: () => { restart = true; quit(); } });
+    const trial = process.argv.includes('--trial');
+    const { runGuidedStart, openDefaultBrowser } = await import('../apps/server/dist/onboarding/entry.js');
+    if (trial) {
+      await readFile(path.join(app, 'apps/web/dist/index.html'));
+      // Failures before this marker can return to the old version. After it, retry the candidate.
+      await writeFile(path.join(app, '.database-transition'), current);
+    }
     await mkdir(path.join(root, '.local/postgresql'), { recursive: true });
     database = await ensureLocalDatabase({ root, portableLayout: true, dependencies: { runtimeBinDirectory: path.join(app, 'pgsql/bin') } });
     await prepareSchema(database);
-    const { runGuidedStart } = await import('../apps/server/dist/onboarding/entry.js');
-    live = await runGuidedStart({ noBrowser, launcher: claim.record });
+    let canOpen = !trial;
+    let waitingUrl;
+    live = await runGuidedStart({ noBrowser, launcher: claim.record, openBrowser: url => {
+      if (canOpen) openDefaultBrowser(url);
+      else waitingUrl = url;
+    } });
+    if (trial) {
+      const response = await fetch('http://127.0.0.1:' + port + '/', { redirect: 'error', signal: AbortSignal.timeout(5000) });
+      if (!response.ok || !(await response.text()).includes('id="root"')) throw new Error('Dashboard startup failed.');
+      const pointer = path.join(root, '.current-' + randomUUID());
+      try {
+        await writeFile(pointer, current + '\n', { flag: 'wx' });
+        await rename(pointer, path.join(root, 'current.txt'));
+      } finally { await unlink(pointer).catch(() => {}); }
+      await unlink(path.join(root, 'next.txt'));
+      await unlink(path.join(app, '.database-transition'));
+      canOpen = true;
+      if (waitingUrl) openDefaultBrowser(waitingUrl);
+    }
     await stopped;
   } finally {
     clearInterval(timer);
@@ -50,6 +85,7 @@ async function start() {
       process.stdin.pause();
     }
   }
+  if (restart) process.exitCode = 42;
 }
 start().catch(error => {
   // Keep connection URLs, tokens and arbitrary library messages out of the native error dialog.

@@ -138,7 +138,16 @@ export function createAdminHttp(options: AdminHandlerOptions, internals: AdminHt
   }
 
   const routes: Route[] = [
-    ...(portable ? [{ pattern: /^\/api\/v1\/portable\/quit$/, methods: {
+    ...(portable ? [{ pattern: /^\/api\/v1\/portable\/restart$/, methods: {
+      POST: { access: 'session' as const, run: async ({ request, response }: Context) => {
+        const { version } = strictObject(await readJsonBody(request), ['version']);
+        const update = portable.status();
+        if (update.state !== 'installed' || update.version !== version)
+          throw new HttpError(409, 'conflict', 'Install the update before restarting.');
+        response.once('finish', () => portable.restart());
+        sendNoContent(response);
+      } }
+    } }, { pattern: /^\/api\/v1\/portable\/quit$/, methods: {
       POST: { access: 'session' as const, run: async ({ request, response }: Context) => {
         await readEmptyBody(request);
         response.once('finish', () => portable.quit());

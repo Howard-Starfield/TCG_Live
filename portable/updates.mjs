@@ -19,7 +19,7 @@ export function newer(a, b) {
 }
 
 export function createUpdates({ root, current, publicKey, fetchImpl = fetch }) {
-  let offer = null, state = 'idle', checking = false;
+  let offer = null, state = 'idle', checking = false, generation = 0;
   const status = () => ({ current, version: offer?.version ?? null, state });
   const fetchOk = async (url, timeout = 10000) => {
     const response = await fetchImpl(url, { signal: AbortSignal.timeout(timeout) });
@@ -29,6 +29,7 @@ export function createUpdates({ root, current, publicKey, fetchImpl = fetch }) {
   async function check() {
     if (checking || state === 'installing' || state === 'installed') return;
     checking = true;
+    const before = generation;
     try {
       const release = await (await fetchOk(latest)).json();
       const version = String(release.tag_name).replace(/^v/, '');
@@ -39,6 +40,7 @@ export function createUpdates({ root, current, publicKey, fetchImpl = fetch }) {
       if (signed.version !== version || !Number.isSafeInteger(size) || size <= 0 || size > 1024 ** 3 ||
           !/^[0-9a-f]{64}$/.test(sha256) || typeof signature !== 'string' ||
           !verify(null, Buffer.from([version, size, sha256].join('\n')), publicKey, Buffer.from(signature, 'base64'))) return;
+      if (generation !== before) return;
       offer = { version, size, sha256, url: url + assetName(version) };
       state = 'available';
     } catch { /* Offline or missing release: leave the running app available. */ }
@@ -46,6 +48,7 @@ export function createUpdates({ root, current, publicKey, fetchImpl = fetch }) {
   }
   async function install(version) {
     if (!offer || offer.version !== version || !['available', 'failed'].includes(state)) throw new Error('Unavailable.');
+    generation++;
     state = 'installing';
     const selected = offer;
     let stage;
@@ -71,6 +74,7 @@ export function createUpdates({ root, current, publicKey, fetchImpl = fetch }) {
       await exec(tar, ['-xf', zip, '-C', stage, member], { windowsHide: true });
       if ((await readFile(path.join(stage, member, 'version.txt'), 'utf8')).trim() !== version)
         throw new Error('Version mismatch.');
+      await exec(path.join(stage, member, 'portable', 'Host.exe'), ['--self-check'], { windowsHide: true, timeout: 10000 });
       const target = path.join(root, member);
       // A crash after promoting the folder may leave it here. Reuse only our verified archive marker.
       const marker = '.verified-archive';
@@ -81,7 +85,7 @@ export function createUpdates({ root, current, publicKey, fetchImpl = fetch }) {
       }
       const pointer = path.join(stage, randomUUID());
       await writeFile(pointer, version + '\n');
-      await rename(pointer, path.join(root, 'current.txt'));
+      await rename(pointer, path.join(root, 'next.txt'));
       state = 'installed';
     } catch { state = 'failed'; throw new Error('Update failed. The current version is still available.'); }
     finally { if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {}); }
