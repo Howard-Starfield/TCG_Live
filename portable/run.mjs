@@ -5,6 +5,8 @@ import { readFile, mkdir, copyFile, constants, rename, writeFile, unlink } from 
 import { fileURLToPath } from 'node:url';
 import { claimOrReuse, prepareSchema } from '../scripts/guided-launch.mjs';
 import { ensureLocalDatabase, runQuietCommand } from '../scripts/local-database.mjs';
+import { dashboardFiles, verifyDashboard } from './dashboard-check.mjs';
+import { refreshBootstrap } from './bootstrap.mjs';
 import { createUpdates } from './updates.mjs';
 
 const app = fileURLToPath(new URL('../', import.meta.url));
@@ -46,8 +48,8 @@ async function start() {
     attachPortableControls({ ...updates, quit, restart: () => { restart = true; quit(); } });
     const trial = process.argv.includes('--trial');
     const { runGuidedStart, openDefaultBrowser } = await import('../apps/server/dist/onboarding/entry.js');
+    const files = trial ? await dashboardFiles(app) : [];
     if (trial) {
-      await readFile(path.join(app, 'apps/web/dist/index.html'));
       // Failures before this marker can return to the old version. After it, retry the candidate.
       await writeFile(path.join(app, '.database-transition'), current);
     }
@@ -61,8 +63,7 @@ async function start() {
       else waitingUrl = url;
     } });
     if (trial) {
-      const response = await fetch('http://127.0.0.1:' + port + '/', { redirect: 'error', signal: AbortSignal.timeout(5000) });
-      if (!response.ok || !(await response.text()).includes('id="root"')) throw new Error('Dashboard startup failed.');
+      await verifyDashboard(port, files);
       const pointer = path.join(root, '.current-' + randomUUID());
       try {
         await writeFile(pointer, current + '\n', { flag: 'wx' });
@@ -73,6 +74,8 @@ async function start() {
       canOpen = true;
       if (waitingUrl) openDefaultBrowser(waitingUrl);
     }
+    if (await refreshBootstrap(root, app) === 'deferred')
+      process.stderr.write('TCG Live will retry the launcher update on the next start.\n');
     await stopped;
   } finally {
     clearInterval(timer);

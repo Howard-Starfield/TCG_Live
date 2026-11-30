@@ -8,6 +8,7 @@ using System.Windows.Forms;
 internal static class Launcher {
     [STAThread]
     private static int Main(string[] args) {
+        if (Array.IndexOf(args, "--self-check") >= 0) return 0;
         bool silent = Array.IndexOf(args, "--no-browser") >= 0;
         try {
             string root = AppDomain.CurrentDomain.BaseDirectory;
