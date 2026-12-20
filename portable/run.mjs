@@ -5,6 +5,7 @@ import { readFile, mkdir, copyFile, constants, rename, writeFile, unlink } from 
 import { fileURLToPath } from 'node:url';
 import { claimOrReuse, prepareSchema } from '../scripts/guided-launch.mjs';
 import { ensureLocalDatabase, runQuietCommand } from '../scripts/local-database.mjs';
+import { PrivateFileError } from '../scripts/private-files.mjs';
 import { dashboardFiles, verifyDashboard } from './dashboard-check.mjs';
 import { refreshBootstrap } from './bootstrap.mjs';
 import { createUpdates } from './updates.mjs';
@@ -92,7 +93,8 @@ async function start() {
 }
 start().catch(error => {
   // Keep connection URLs, tokens and arbitrary library messages out of the native error dialog.
-  const reason = /port is occupied|different or invalid guided instance/.test(error.message)
+  const reason = error instanceof PrivateFileError ? error.message :
+    /port is occupied|different or invalid guided instance/.test(error.message)
     ? 'Close the other TCG Live instance or select a different PORT.' :
     'Check that the folder is writable, the ZIP is fully extracted and the local database can start.';
   process.stderr.write('Portable startup: ' + reason + '\n');

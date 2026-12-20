@@ -1,18 +1,18 @@
 import { dataFile } from '../portable.js';
-// Helper voice-bot tokens, stored only in a local file (data/voice-bots.json, mode 0600, temp+rename).
+// Helper voice-bot tokens, stored only in a local file (data/voice-bots.json) that only its owner can open.
 // Tokens never reach PostgreSQL, logs, error messages or API responses: every public method returns
 // summaries or token-free reports, and only getTokens() (for the voice runtime) returns secrets. Calls to
 // Discord with a helper's token (probe, verify, nickname) happen inside this module through helper-api.ts.
-// On Windows the 0600 mode is effectively ignored: the file is protected by the user-profile folder, the
-// same protection as the main token in .env.
+// scripts/private-files.mjs sets mode 0600, or an owner-only access list on Windows.
 //
 // File versions: 1 = {id,label,token,addedAtMs}; 2 adds applicationId, enabled and nickname. A v1 file is
 // read as v2 (enabled, no application ID or nickname) and written as v2 on the next save.
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MODERATION_LIMITS, type VoiceBotVerifyReportDto } from '@tcg-live/core';
+import { PrivateFileError, writePrivateFile } from '../../../../scripts/private-files.mjs';
 import { OpsConflictError, OpsInputError, OpsNotFoundError } from '../ops/errors.js';
 import { readableText, SNOWFLAKE, UUID } from '../ops/http.js';
 import { broadPermissionWarnings, discordHelperApi, offlineHelperApi, type HelperDiscordApi } from './helper-api.js';
@@ -108,22 +108,12 @@ export class VoiceBotTokenStore {
   }
 
   protected async save(next: SavedFile): Promise<void> {
-    const directory = path.dirname(this.file);
-    await mkdir(directory, { recursive: true });
-    const temporary = path.join(directory, `.voice-bots-${randomUUID()}.tmp`);
     try {
-      await writeFile(temporary, JSON.stringify(next), { flag: 'wx', mode: 0o600 });
-      for (let attempt = 0; ; attempt += 1) {
-        try { await rename(temporary, this.file); break; }
-        catch (error) {
-          // Windows: a scanner or indexer can hold the file for a moment.
-          if (attempt >= 4 || !['EPERM', 'EACCES', 'EBUSY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
-          await new Promise(resolve => setTimeout(resolve, 50 * 2 ** attempt));
-        }
-      }
-    } catch {
-      throw new VoiceBotFileError('The helper bot list could not be saved.');
-    } finally { await unlink(temporary).catch(() => {}); }
+      await mkdir(path.dirname(this.file), { recursive: true });
+      writePrivateFile(this.file, JSON.stringify(next));
+    } catch (error) {
+      throw new VoiceBotFileError(error instanceof PrivateFileError ? error.message : 'The helper bot list could not be saved.');
+    }
   }
 
   private transact<T>(run: () => Promise<T>): Promise<T> {

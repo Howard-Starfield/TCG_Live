@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { ensureLocalDatabase, freePort, runQuietCommand } from './local-database.mjs';
+import { onWindows, sharedWithEveryone, shareFolder } from './windows-acl-fixture.mjs';
 
 async function fixture(run) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'tcg-local-db-test-'));
@@ -121,6 +122,19 @@ test('portable adoption saves relative paths after verifying the legacy cluster'
     assert.equal(saved.dataDirectory, path.join('data', 'postgres'));
     assert.equal(saved.binDirectory, path.join('.local', 'postgresql', 'pgsql', 'bin'));
   }));
+
+test('database credentials saved in a folder other accounts can read stay private to their owner',
+  { skip: !onWindows && 'Windows permissions only' }, async () =>
+    fixture(async ({ root, bin, data }) => {
+      shareFolder(root);
+      await legacy(root, data);
+      const { factory } = fakeClient(data);
+      await ensureLocalDatabase({ root, env: {}, portableLayout: true, dependencies: {
+        runtimeBinDirectory: bin, occupied: async () => true, clientFactory: factory,
+        runCommand: async () => 'postgres (PostgreSQL) 18.6'
+      } });
+      assert.equal(sharedWithEveryone(path.join(root, 'data', 'local-database.json')), false);
+    }));
 
 test('occupied wrong server is refused before any provisioning', async () =>
   fixture(async ({ root, bin, data }) => {
