@@ -15,6 +15,7 @@ const inSharedFolder = async run => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'tcg-private-test-'));
   shareFolder(root);
   await mkdir(path.join(root, 'data'));
+  await mkdir(path.join(root, '.local', 'postgresql'), { recursive: true });
   try { return await run(root); }
   finally { await rm(root, { recursive: true, force: true }); }
 };
@@ -90,14 +91,15 @@ test('files locked to another PC account stop the launch with a repair command t
     }
   }));
 
-test('a launch protects its own record and the saved tokens and database credentials', windowsOnly, async () =>
+test('a launch protects its own record and the saved tokens, settings and database credentials', windowsOnly, async () =>
   inSharedFolder(async root => {
     const file = path.join(root, 'data', 'guided-instance.json');
-    const saved = privateFiles(root).filter(name => name !== file);
+    const saved = ['.env', '.env.discord-token', 'data/voice-bots.json', 'data/local-database.json',
+      '.local/postgresql/credentials.json'].map(name => path.join(root, name));
     for (const name of saved) await writeFile(name, SECRET);
     const claim = await claimOrReuse({ root, file, port: 34567, occupied: async () => false });
     try {
-      for (const name of [file, ...saved]) assert.equal(sharedWithEveryone(name), false, path.basename(name));
+      for (const name of [file, ...saved]) assert.equal(sharedWithEveryone(name), false, path.relative(root, name));
     } finally { await claim.release(); }
-    assert.equal(await readFile(saved[0], 'utf8'), SECRET);
+    for (const name of saved) assert.equal(await readFile(name, 'utf8'), SECRET);
   }));

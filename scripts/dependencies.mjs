@@ -1,11 +1,19 @@
 import { createHash } from 'node:crypto';
-import { constants, existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { PrivateFileError, writePrivateFile } from './private-files.mjs';
 
-export async function ensureLocalSettings(root, copy = copyFile) {
-  try { await copy(path.join(root, '.env.example'), path.join(root, '.env'), constants.COPYFILE_EXCL); }
+/** Creates .env from the example once. The bot token goes there, so only the owner may open it. */
+export async function ensureLocalSettings(root, {
+  example = path.join(root, '.env.example'), read = readFile,
+  save = (file, content) => writePrivateFile(file, content, { exclusive: true })
+} = {}) {
+  const settings = path.join(root, '.env');
+  if (existsSync(settings)) return;
+  try { save(settings, await read(example)); }
   catch (error) {
+    if (error instanceof PrivateFileError) throw error;
     if (error.code !== 'EEXIST') throw new Error('TCG Live needs a writable application folder to save local settings. Move it to a folder owned by your Windows account and retry.');
   }
 }

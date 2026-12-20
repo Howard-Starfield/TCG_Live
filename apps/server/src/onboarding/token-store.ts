@@ -19,7 +19,7 @@ export class DiscordTokenStore {
   status(): DiscordTokenStatusDto {
     const saved = configuredToken(this.root, this.active);
     const preview = !saved ? null : saved.length < 16 ? '••••••' :
-      saved.slice(0, 4) + '••••••' + saved.slice(-4);
+      saved.slice(0, 4) + '••••••';
     return { preview, restartRequired: saved !== this.active };
   }
 

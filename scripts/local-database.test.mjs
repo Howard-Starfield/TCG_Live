@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash, createHmac, pbkdf2Sync } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -193,6 +194,13 @@ test('fresh empty checkout initializes one loopback cluster and provisions only 
       path.join(root, '.local', 'postgresql', 'server.log'),
       'the pg_ctl log must stay outside PGDATA so crash-recovery fsync cannot reopen it');
     assert(queries.some(sql => sql.startsWith('CREATE ROLE tcg_rehearsal ')));
+    assert(!queries.some(sql => sql.includes(saved.password)), 'PostgreSQL can log a failed statement: send only a verifier');
+    const verifier = /PASSWORD 'SCRAM-SHA-256\$4096:([^$]+)\$([^:]+):([^']+)'$/.exec(queries.find(sql => sql.startsWith('CREATE ROLE')));
+    assert(verifier, 'the role gets a SCRAM-SHA-256 verifier');
+    const salted = pbkdf2Sync(saved.password, Buffer.from(verifier[1], 'base64'), 4096, 32, 'sha256');
+    const clientKey = createHmac('sha256', salted).update('Client Key').digest();
+    assert.equal(createHash('sha256').update(clientKey).digest('base64'), verifier[2], 'the verifier accepts the saved password');
+    assert.equal(createHmac('sha256', salted).update('Server Key').digest('base64'), verifier[3]);
     assert(queries.includes('CREATE DATABASE tcg_rehearsal OWNER tcg_rehearsal'));
     const explicitlySelected = { DATABASE_URL: env.DATABASE_URL };
     const second = await ensureLocalDatabase({ root, env: explicitlySelected, dependencies: {

@@ -18,9 +18,9 @@ const BLOCKED = ['EPERM', 'EACCES', 'EBUSY'];
 /** The message names the file and the remedy; it never includes file content. */
 export class PrivateFileError extends Error {}
 
-/** Every file of an installation that holds a secret the application saved. */
-export const privateFiles = root => [path.join(root, '.env.discord-token'),
-  ...['guided-instance.json', 'voice-bots.json', 'local-database.json'].map(name => path.join(root, 'data', name))];
+/** Every file of an installation that holds a secret: saved by the application, or typed into .env by the owner. */
+export const privateFiles = root => ['.env', '.env.discord-token', 'data/guided-instance.json', 'data/voice-bots.json',
+  'data/local-database.json', '.local/postgresql/credentials.json'].map(name => path.join(root, name));
 
 /** Windows: a virus scanner, an indexer or a delete in progress can block a file for a moment. */
 function retryBlocked(action) {

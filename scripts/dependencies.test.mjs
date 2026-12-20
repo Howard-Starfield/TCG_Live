@@ -1,13 +1,33 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { ensureDependencies, ensureLocalSettings } from './dependencies.mjs';
+import { PrivateFileError } from './private-files.mjs';
+import { sharedWithEveryone, shareFolder, onWindows } from './windows-acl-fixture.mjs';
 
-test('first-run settings use exclusive creation and preserve existing settings', async () => {
-  let flags;
-  await ensureLocalSettings('/app', async (_source, _target, value) => { flags = value; });
-  assert.ok(flags);
-  await ensureLocalSettings('/app', async () => { throw Object.assign(Error('exists'), { code: 'EEXIST' }); });
-  await assert.rejects(ensureLocalSettings('/app', async () => { throw Object.assign(Error('private detail'), { code: 'EACCES' }); }), /writable application folder/);
+test('first-run settings copy the example once, only for the owner, and keep the settings the user edited', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tcg-settings-test-'));
+  try {
+    if (onWindows) shareFolder(root);
+    const settings = path.join(root, '.env');
+    await writeFile(path.join(root, '.env.example'), 'DISCORD_BOT_TOKEN=\n');
+    await ensureLocalSettings(root);
+    assert.equal(await readFile(settings, 'utf8'), 'DISCORD_BOT_TOKEN=\n');
+    if (onWindows) assert.equal(sharedWithEveryone(settings), false, 'the bot token goes in this file');
+    await writeFile(settings, 'DISCORD_BOT_TOKEN=edited\n');
+    await ensureLocalSettings(root);
+    assert.equal(await readFile(settings, 'utf8'), 'DISCORD_BOT_TOKEN=edited\n');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('first-run settings explain a folder that cannot hold them', async () => {
+  const fail = error => ({ save() { throw error; } });
+  await assert.rejects(ensureLocalSettings('/app', { ...fail(new PrivateFileError('limit .env')), read: async () => '' }),
+    error => error instanceof PrivateFileError && error.message === 'limit .env');
+  await assert.rejects(ensureLocalSettings('/app', { ...fail(Object.assign(Error('private detail'), { code: 'EACCES' })), read: async () => '' }),
+    /writable application folder/);
 });
 
 test('dependency install runs once, repeats for a changed lock or missing package, and does not mark failures ready', async () => {

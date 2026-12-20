@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFile, mkdir, copyFile, constants, rename, writeFile, unlink } from 'node:fs/promises';
+import { readFile, mkdir, rename, writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { claimOrReuse, prepareSchema } from '../scripts/guided-launch.mjs';
+import { ensureLocalSettings } from '../scripts/dependencies.mjs';
 import { ensureLocalDatabase, runQuietCommand } from '../scripts/local-database.mjs';
 import { PrivateFileError } from '../scripts/private-files.mjs';
 import { dashboardFiles, verifyDashboard } from './dashboard-check.mjs';
@@ -23,8 +24,7 @@ async function start() {
   }
   process.chdir(root);
   process.env.TCG_PORTABLE_ROOT = root;
-  try { await copyFile(path.join(app, '.env.example'), path.join(root, '.env'), constants.COPYFILE_EXCL); }
-  catch (error) { if (error.code !== 'EEXIST') throw error; }
+  await ensureLocalSettings(root, { example: path.join(app, '.env.example') });
   process.loadEnvFile(path.join(root, '.env'));
   const port = Number(process.env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid dashboard port.');
