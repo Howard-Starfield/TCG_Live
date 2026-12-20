@@ -1,18 +1,15 @@
-// Custom React Flow nodes: square stage nodes, match cards and lifecycle step chips.
+// Custom React Flow node: lifecycle step chips.
 // Nodes are read-only; each renders its own focusable root with a descriptive label.
 import { formatClock, remainingMsAt, type ClockDto } from '@tcg-live/core';
 import { Handle, Position, type NodeProps, type NodeTypes } from '@xyflow/react';
 import {
-  Bell, Check, ClipboardCheck, Flag, Gavel, Handshake, MessageSquareWarning, Pause, Snowflake, Timer,
-  Trophy, UserCheck, Users, type LucideIcon
+  Check, ClipboardCheck, Gavel, Handshake, MessageSquareWarning, Pause, Snowflake, Timer, Trophy, UserCheck, type LucideIcon
 } from 'lucide-react';
-import { memo, type KeyboardEvent } from 'react';
-import { useFlowContext, useServerNow } from './context';
-import { describeMatch, describeStage, describeStep, stepSubtitle } from './labels';
-import { NODE_SIZE } from './layout';
-import type {
-  FlowNodeState, MatchFlowNode, MatchStatus, StageFlowNode, StageId, StepFlowNode, StepId
-} from './types';
+import { memo } from 'react';
+import { useServerNow } from './context';
+import { describeStep, stepSubtitle } from './labels';
+import { STEP_SIZE } from './layout';
+import type { FlowNodeState, StepFlowNode, StepId } from './types';
 
 const SIDES = [
   ['top', Position.Top],
@@ -52,9 +49,9 @@ const RING_STROKE = 2.5;
  * animated `stroke-dashoffset`; `pathLength` makes the dash lengths percentages of the perimeter.
  * Under reduced motion the comet is hidden and the track is drawn solid (flow.css).
  */
-function ActivityRing({ kind, radius, state }: { kind: keyof typeof NODE_SIZE; radius: number; state: FlowNodeState }) {
+function ActivityRing({ radius, state }: { radius: number; state: FlowNodeState }) {
   if (state !== 'live' && state !== 'waiting') return null;
-  const { width, height } = NODE_SIZE[kind];
+  const { width, height } = STEP_SIZE;
   const pad = RING_GAP + RING_STROKE;
   const rect = {
     x: pad - RING_GAP, y: pad - RING_GAP,
@@ -77,84 +74,6 @@ function useRemaining(clock: ClockDto | null): number {
   return clock ? remainingMsAt(clock, now) : 0;
 }
 
-const STAGE_ICONS: Record<StageId, LucideIcon> = { signup: Users, checkin: UserCheck, round: Flag, standings: Trophy };
-
-export const StageNode = memo(function StageNode({ data }: NodeProps<StageFlowNode>) {
-  const Icon = STAGE_ICONS[data.stage];
-  return (
-    <div className={`tcg-flow-node tcg-flow-stage is-${data.state}`} data-state={data.state} data-node={data.stage}
-      role="group" aria-roledescription="stage" aria-label={describeStage(data)} tabIndex={0}>
-      <Anchors />
-      <ActivityRing kind="stage" radius={14} state={data.state} />
-      <Icon className="tcg-flow-stage-icon" aria-hidden />
-      <StateBadge state={data.state} />
-      <div className="tcg-flow-stage-label" aria-hidden>
-        <b>{data.title}</b>
-        <span>{data.subtitle}</span>
-      </div>
-    </div>
-  );
-});
-
-const STATUS_TEXT: Record<MatchStatus, string> = {
-  waiting: 'Not started', setup: 'Setup', live: 'Live', paused: 'Paused', judge: 'Needs judge',
-  interrupted: 'Interrupted', final: 'Final'
-};
-
-function MatchStatusLabel({ status }: { status: MatchStatus }) {
-  return (
-    <span className={`tcg-flow-status is-${status}`}>
-      {status === 'live' && <span className="tcg-flow-status-dot" aria-hidden />}
-      {status === 'judge' && <Bell aria-hidden />}
-      {status === 'interrupted' && <Snowflake aria-hidden />}
-      {status === 'final' && <Check aria-hidden strokeWidth={3} />}
-      {STATUS_TEXT[status]}
-    </span>
-  );
-}
-
-export const MatchNode = memo(function MatchNode({ data }: NodeProps<MatchFlowNode>) {
-  const { openMatch } = useFlowContext();
-  const remaining = useRemaining(data.clock);
-  const label = describeMatch(data, remaining);
-  const interactive = openMatch !== null;
-  const open = (): void => openMatch?.(data.matchId);
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (!interactive || (event.key !== 'Enter' && event.key !== ' ')) return;
-    event.preventDefault();
-    open();
-  };
-  const clockState = data.clock.state;
-  return (
-    <div className={`tcg-flow-node tcg-flow-match is-${data.state}${interactive ? ' is-interactive nopan' : ''}`}
-      data-state={data.state} data-node={data.matchId}
-      role={interactive ? 'button' : 'group'} aria-roledescription={interactive ? undefined : 'match'}
-      aria-label={label} title={interactive ? `Open ${data.matchId} lifecycle` : undefined} tabIndex={0}
-      // React Flow disables pointer events on wrappers of non-selectable nodes; re-enable them to click.
-      style={interactive ? { pointerEvents: 'all' } : undefined}
-      onClick={interactive ? open : undefined} onKeyDown={onKeyDown}>
-      <Anchors />
-      <ActivityRing kind="match" radius={14} state={data.state} />
-      <div className="tcg-flow-match-head" aria-hidden>
-        <span className="tcg-flow-mid">{data.matchId}</span>
-        <MatchStatusLabel status={data.status} />
-        <span className="tcg-flow-clock" data-clock-state={clockState} data-testid={`clock-${data.matchId}`}>
-          {clockState === 'interrupted' && data.status !== 'interrupted' && <small>interrupted</small>}
-          {formatClock(remaining)}
-        </span>
-      </div>
-      {data.seats.map(row => (
-        <div key={row.seat} className="tcg-flow-seat-row" aria-hidden>
-          <span className="tcg-flow-seat">{row.seat}</span>
-          <span className="tcg-flow-seat-name">{row.name}</span>
-          {row.meta && <span className={`tcg-flow-seat-meta tone-${row.tone}`}>{row.meta}</span>}
-        </div>
-      ))}
-      <StateBadge state={data.state} />
-    </div>
-  );
-});
-
 const STEP_ICONS: Record<StepId, LucideIcon> = {
   ready: UserCheck, running: Timer, paused: Pause, proposal: ClipboardCheck, confirm: Handshake,
   dispute: MessageSquareWarning, judge: Gavel, final: Trophy
@@ -168,7 +87,7 @@ export const StepNode = memo(function StepNode({ data }: NodeProps<StepFlowNode>
     <div className={`tcg-flow-node tcg-flow-step is-${data.state}`} data-state={data.state} data-node={data.step}
       role="group" aria-roledescription="step" aria-label={describeStep(data, remaining)} tabIndex={0}>
       <Anchors />
-      <ActivityRing kind="step" radius={12} state={data.state} />
+      <ActivityRing radius={12} state={data.state} />
       <Icon className="tcg-flow-step-icon" aria-hidden />
       <div className="tcg-flow-step-text" aria-hidden>
         <b>{data.title}</b>
@@ -180,4 +99,4 @@ export const StepNode = memo(function StepNode({ data }: NodeProps<StepFlowNode>
 });
 
 /** Stable module-level map, as React Flow requires. */
-export const nodeTypes: NodeTypes = { stage: StageNode, match: MatchNode, step: StepNode };
+export const nodeTypes: NodeTypes = { step: StepNode };

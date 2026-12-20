@@ -12,7 +12,7 @@ const SHOTS = process.env.TCG_E2E_SHOTS_DIR ?? path.join(tmpdir(), 'l8-shots');
 mkdirSync(SHOTS, { recursive: true });
 
 let demo: DemoProcess;
-// Judge called on M1 while M2 runs: both ring kinds, a needs-you card and a full activity log.
+// Judge called on M1 while M2 runs: the judge band, a needs-you card and a full activity log.
 test.beforeAll(async () => { demo = await startDemo({ scenario: { steps: 19 } }); });
 test.afterAll(async () => { await demo?.kill(); });
 
@@ -25,7 +25,7 @@ async function settle(page: Page): Promise<void> {
   let previous = -1;
   await expect.poll(async () => { const width = await dockWidth(); const stable = width === previous; previous = width; return stable; },
     { intervals: [150] }).toBe(true);
-  if (await canvas(page).count()) {
+  if (await canvas(page).locator('.react-flow__viewport').count()) {
     const transform = () => canvas(page).locator('.react-flow__viewport').getAttribute('style');
     let last: string | null = '';
     await expect.poll(async () => { const now = await transform(); const stable = now === last; last = now; return stable; },

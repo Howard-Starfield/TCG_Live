@@ -43,7 +43,7 @@ test('activity, stepper, sidebar and canvas update from the stream without a rel
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).locator('[aria-current="page"]')).toHaveText('Check-in');
   await expect(page.getByRole('complementary', { name: 'Sidebar' })).toContainText('Check-in · live');
 
-  // Pairings published and both matches running (about 38.5 s after boot): clay rings and a ticking clock.
+  // Pairings published and both matches running (about 38.5 s after boot): live matches and a ticking clock.
   await expect(step('live')).toHaveAttribute('aria-current', 'step', { timeout: 40_000 });
   await expect(node('M1')).toHaveAttribute('data-state', 'live', { timeout: 20_000 });
   await expect(node('M2')).toHaveAttribute('data-state', 'live', { timeout: 20_000 });
