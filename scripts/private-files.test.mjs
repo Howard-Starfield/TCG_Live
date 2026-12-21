@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -53,6 +54,24 @@ test('nothing is saved when Windows permissions cannot be applied', windowsOnly,
       spawnSync(command, args, options);
     assert.throws(() => writePrivateFile(file, SECRET, { run: ignored }), expected);
     assert.deepEqual(await readdir(path.dirname(file)), []);
+  }));
+
+test('an access list followed by audit flags (S:AI) still counts as owner-only', windowsOnly, async () =>
+  inSharedFolder(async root => {
+    // icacls /save writes "D:PAI(...)S:AI" when the folder's audit settings inherit; 1.0.4 refused to start there.
+    const withAuditFlags = (command, args, options) => {
+      const result = spawnSync(command, args, options);
+      const save = args.indexOf('/save');
+      if (save >= 0 && result.status === 0) {
+        const saved = args[save + 1];
+        writeFileSync(saved, readFileSync(saved, 'utf16le').replace(/(D:[^\r\n]*\))(\r?\n|$)/, '$1S:AI$2'), 'utf16le');
+      }
+      return result;
+    };
+    const file = path.join(root, 'data', 'secret.json');
+    writePrivateFile(file, SECRET, { run: withAuditFlags });
+    assert.equal(await readFile(file, 'utf8'), SECRET);
+    assert.equal(sharedWithEveryone(file), false);
   }));
 
 test('startup closes existing secret files and keeps their content, also after a copy to another folder', windowsOnly, async () =>
