@@ -61,8 +61,9 @@ function ownerOnly(file, run) {
   try {
     const saved = path.join(folder, 'acl');
     tool(run, 'icacls.exe', [file, '/save', saved, '/q']);
-    // "P" means the list is the file's own, so later changes to the folder do not reach it.
-    const list = /^D:(?:AI|AR)*P(?:AI|AR)*((?:\([^()]*\))+)\s*$/m.exec(readFileSync(saved, 'utf16le'));
+    // "P" means the list is the file's own, so later changes to the folder do not reach it. Audit settings
+    // (S:...) may follow the access list on the same line, for example "S:AI" when the folder's are inherited.
+    const list = /^D:(?:AI|AR)*P(?:AI|AR)*((?:\([^()]*\))+)(?:S:\S*)?\s*$/m.exec(readFileSync(saved, 'utf16le'));
     if (!list) return false;
     const trusted = trustedSids(run).flatMap(sid => [sid, shortName(sid)]);
     return list[1].slice(1, -1).split(')(').every(entry => trusted.includes(entry.split(';')[5]));
