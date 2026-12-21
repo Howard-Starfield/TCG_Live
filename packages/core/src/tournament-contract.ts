@@ -11,11 +11,16 @@ export interface TournamentSwissRules {
   gameWinPoints: number;
   gameTiePoints: number;
   byePoints: number;
+  /** How many players the Live preview's top cut shows; the bracket is seeded from the standings. */
+  topCut: TopCutSize;
 }
+
+export const TOP_CUT_SIZES = [4, 8, 16] as const;
+export type TopCutSize = typeof TOP_CUT_SIZES[number];
 
 export const DEFAULT_TOURNAMENT_SWISS_RULES: Readonly<TournamentSwissRules> = {
   matchFormat: 'bo1', roundCount: 0, finish: 'standings', roundRelease: 'automatic',
-  winPoints: 3, drawPoints: 1, lossPoints: 0, gameWinPoints: 0, gameTiePoints: 0, byePoints: 3
+  winPoints: 3, drawPoints: 1, lossPoints: 0, gameWinPoints: 0, gameTiePoints: 0, byePoints: 3, topCut: 8
 };
 
 export type SignupBannerStyle = 'game' | 'compact';

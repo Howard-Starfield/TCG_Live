@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type pg from 'pg';
-import { ARTWORK_GAMES, DEFAULT_MATCH_MINUTES, DEFAULT_SIGNUP_CAPACITY, DEFAULT_TOURNAMENT_SWISS_RULES, MAX_MATCH_MINUTES, MAX_SIGNUP_CAPACITY, type ArtworkGame, type CreateTournamentDraftDto, type TournamentDetailsDto, type SaveTournamentDetailsDto,
+import { ARTWORK_GAMES, DEFAULT_MATCH_MINUTES, DEFAULT_SIGNUP_CAPACITY, DEFAULT_TOURNAMENT_SWISS_RULES, TOP_CUT_SIZES, MAX_MATCH_MINUTES, MAX_SIGNUP_CAPACITY, type ArtworkGame, type CreateTournamentDraftDto, type TournamentDetailsDto, type SaveTournamentDetailsDto,
   type SignupBannerStyle, type TournamentDirectoryDto, type TournamentDirectoryEntryDto, type TournamentSwissRules } from '@tcg-live/core';
 import { RuleError } from '../rehearsal/domain.js';
 import { transaction, withClient } from '../rehearsal/store.js';
@@ -63,6 +63,8 @@ function parseSwissRules(input: unknown): TournamentSwissRules {
       (rules.finish !== 'standings' && rules.finish !== 'playoffs') ||
       (rules.roundRelease !== 'automatic' && rules.roundRelease !== 'manual'))
     throw new DirectoryInputError('Choose a supported Swiss format, finish and release mode.');
+  if (!(TOP_CUT_SIZES as readonly unknown[]).includes(rules.topCut))
+    throw new DirectoryInputError('Top cut must be 4, 8 or 16 players.');
   if (!Number.isInteger(rules.roundCount) || rules.roundCount < 0 || rules.roundCount > 30)
     throw new DirectoryInputError('Swiss rounds must be 0 (automatic) or 1–30.');
   const scoring = [rules.winPoints, rules.drawPoints, rules.lossPoints, rules.gameWinPoints, rules.gameTiePoints, rules.byePoints];
@@ -72,7 +74,7 @@ function parseSwissRules(input: unknown): TournamentSwissRules {
 }
 
 function sameSwissRules(saved: TournamentSwissRules | null, requested: TournamentSwissRules): boolean {
-  const effective = saved ?? DEFAULT_TOURNAMENT_SWISS_RULES;
+  const effective = { ...DEFAULT_TOURNAMENT_SWISS_RULES, ...saved };
   return (Object.keys(DEFAULT_TOURNAMENT_SWISS_RULES) as (keyof TournamentSwissRules)[])
     .every(key => effective[key] === requested[key]);
 }
@@ -152,7 +154,8 @@ function entry(row: DirectoryRow): TournamentDirectoryEntryDto {
     ...(row.banner_style !== null ? { bannerStyle: row.banner_style } : {}),
     ...(row.starts_at_ms != null ? { startsAtMs: Number(row.starts_at_ms) } : {}),
     ...(row.signup_opens_at_ms != null ? { signupOpensAtMs: Number(row.signup_opens_at_ms) } : {}),
-    ...(row.swiss_rules ? { swissRules: row.swiss_rules } : {}),
+    // Rules saved before a setting existed read as that setting's default.
+    ...(row.swiss_rules ? { swissRules: { ...DEFAULT_TOURNAMENT_SWISS_RULES, ...row.swiss_rules } } : {}),
     ...(row.signup_capacity != null ? { signupCapacity: row.signup_capacity } : {}),
     ...(row.signup_channel_id ? { signupChannelId: row.signup_channel_id } : {}), status: row.status ?? 'draft', kind,
     createdAtMs: Number(row.created_at_ms), retiredAtMs: row.retired_at_ms === null ? null : Number(row.retired_at_ms) };

@@ -43,6 +43,11 @@ export interface OpenOptions {
   token?: string;
   /** Preferences written to localStorage before the app loads (only on the first load of the page). */
   preferences?: Record<string, unknown>;
+  /**
+   * Keep the app's own default Live preview view (Top cut). Otherwise the Event view is seeded, because most
+   * specs drive match cards and the Event view shows every match.
+   */
+  appDefaultView?: boolean;
 }
 
 /**
@@ -58,7 +63,7 @@ export async function openConsole(page: Page, options: OpenOptions = {}): Promis
       window.localStorage.setItem(prefsKey, JSON.stringify(prefs));
       window.sessionStorage.setItem('e2e.prefs-seeded', '1');
     }
-  }, { key: SESSION_TOKEN_KEY, value: bearer, prefsKey: PREFERENCES_KEY, prefs: options.preferences ?? null });
+  }, { key: SESSION_TOKEN_KEY, value: bearer, prefsKey: PREFERENCES_KEY, prefs: options.appDefaultView ? options.preferences ?? null : { canvasView: 'event', ...options.preferences } });
   await page.goto(`${origin}/`);
   await expectConsole(page);
 }

@@ -1,4 +1,4 @@
-import { ARTWORK_GAMES, DEFAULT_MATCH_MINUTES, DEFAULT_SIGNUP_CAPACITY, DEFAULT_TOURNAMENT_SWISS_RULES, MAX_MATCH_MINUTES, MAX_SIGNUP_CAPACITY, type ArtworkGame,
+import { ARTWORK_GAMES, DEFAULT_MATCH_MINUTES, DEFAULT_SIGNUP_CAPACITY, DEFAULT_TOURNAMENT_SWISS_RULES, MAX_MATCH_MINUTES, MAX_SIGNUP_CAPACITY, TOP_CUT_SIZES, type ArtworkGame,
   type SignupBannerStyle, type TournamentDirectoryEntryDto,
   type TournamentSignupChannelDto, type TournamentSwissRules } from '@tcg-live/core';
 import { useQuery } from '@tanstack/react-query';
@@ -89,7 +89,7 @@ export function CreateTournamentDialog({ open, defaultGame, initial, onClose, on
     setDescription(initial?.description ?? '');
     setMinutes(String(initial?.matchMinutes ?? DEFAULT_MATCH_MINUTES));
     setCapacity(String(initial?.signupCapacity ?? DEFAULT_SIGNUP_CAPACITY));
-    setSwissRules(initial?.swissRules ?? DEFAULT_TOURNAMENT_SWISS_RULES);
+    setSwissRules({ ...DEFAULT_TOURNAMENT_SWISS_RULES, ...initial?.swissRules });
     setRulesOpen(false);
     setBannerOverride(initial ? initial.bannerStyle ?? 'game' : undefined);
     setChannelOverride(initial ? initial.signupChannelId ?? '' : undefined);
@@ -245,6 +245,11 @@ export function CreateTournamentDialog({ open, defaultGame, initial, onClose, on
                 <Select value={swissRules.finish} onChange={event => changeRule('finish', event.target.value === 'playoffs' ? 'playoffs' : 'standings')}>
                   <option value="standings">Standings</option>
                   <option value="playoffs">Playoffs</option>
+                </Select>
+              </Field>
+              <Field label="Top cut" description="How many players the Live preview's top cut bracket shows.">
+                <Select value={swissRules.topCut} onChange={event => changeRule('topCut', Number(event.target.value) === 4 ? 4 : Number(event.target.value) === 16 ? 16 : 8)}>
+                  {TOP_CUT_SIZES.map(size => <option key={size} value={size}>Top {size}</option>)}
                 </Select>
               </Field>
               <Field label="Next-round release">

@@ -21,7 +21,7 @@ function readFilter(): { fixtures: SnapshotFixtureName[]; views: FlowView[] } {
   const view = query.get('view');
   return {
     fixtures: fixture && fixture in snapshots ? [fixture as SnapshotFixtureName] : FIXTURE_NAMES,
-    views: view === 'event' || view === 'match' ? [view] : ['event', 'match']
+    views: view === 'cut' || view === 'event' || view === 'match' ? [view] : ['cut', 'event', 'match']
   };
 }
 

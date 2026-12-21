@@ -345,3 +345,324 @@
     min-width: 0;
   }
 }
+
+/* Job 3 (arrival): one ring that expands and fades, then the row keeps its static red. */
+.tcg-board .tcg-board-judge button { position: relative; }
+.tcg-cue {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px var(--tcg-danger-fill);
+  pointer-events: none;
+  animation: tcg-cue-ring 0.7s ease-out both;
+}
+@keyframes tcg-cue-ring {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.04); }
+}
+
+/* Top cut: a bracket seeded from the standings, the ties it cannot settle, then everyone below the cut line.
+   Colour is state only: the crown, slots and cut line are ink; clay, red, amber and green come from the matches. */
+.tcg-cut {
+  gap: 12px;
+  container: tcg-cut / inline-size;
+  --tcg-cut-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tcg-cut-hint {
+  color: var(--tcg-fg-muted);
+}
+
+.tcg-cut-tree {
+  display: grid;
+  flex: none;
+}
+
+.tcg-cut-crown {
+  width: 140px;
+  margin: 0 auto;
+  padding: 8px;
+  border-radius: 9px;
+  box-shadow: 0 0 0 1.5px var(--tcg-fg);
+  background: var(--tcg-raised);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Each level draws its own elbows: a drop to every slot, a bar joining each pair, a stem up. */
+.tcg-cut-level {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--slots), minmax(0, 1fr));
+  padding-top: 40px;
+}
+
+.tcg-cut-level::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 20px;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 1px), var(--tcg-flow-edge) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) 0 0 / calc(200% / var(--slots)) 100%,
+    linear-gradient(90deg, transparent 25%, var(--tcg-flow-edge) 25% 75%, transparent 75%) 0 100% / calc(200% / var(--slots)) 2px repeat-x;
+}
+
+/* The base feeds exactly one slot above it, so it joins straight up. */
+.tcg-cut-level.is-base::before {
+  content: none;
+}
+
+.tcg-cut-stage {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  padding-right: 4px;
+  /* Masks the connector it overlaps, in the Live preview's own ground colour. */
+  background: var(--tcg-canvas);
+  color: var(--tcg-fg-muted);
+  font-size: 12px;
+}
+
+.tcg-cut-slot,
+.tcg-cut-pair {
+  position: relative;
+  justify-self: center;
+}
+
+.tcg-cut-slot::before,
+.tcg-cut-pair::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 19px;
+  background: var(--tcg-flow-edge);
+}
+
+.tcg-cut-level.is-base .tcg-cut-pair::before {
+  height: 40px;
+}
+
+.tcg-cut-slot {
+  padding: 5px 6px;
+  border: 1.5px dashed var(--tcg-line-strong);
+  border-radius: 7px;
+  color: var(--tcg-fg-muted);
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tcg-cut-pair {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  width: min(calc(100% - 6px), 220px);
+}
+
+.tcg-cut-seed,
+.tcg-cut-open {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.tcg-board .tcg-cut-seed {
+  background: var(--tcg-raised);
+  box-shadow: 0 0 0 1px var(--tcg-line);
+  transition: background-color 0.12s;
+}
+
+.tcg-board button.tcg-cut-seed:hover,
+.tcg-board button.tcg-cut-chip:hover,
+.tcg-board button.tcg-cut-row:hover {
+  background: var(--tcg-sunken);
+}
+
+.tcg-board .tcg-cut-seed.is-waiting {
+  box-shadow: 0 0 0 1.5px var(--tcg-danger);
+}
+
+.tcg-cut-seed b,
+.tcg-cut-chip b,
+.tcg-cut-row b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tcg-cut-seed-no,
+.tcg-cut-open b {
+  color: var(--tcg-fg-muted);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tcg-cut-open {
+  border: 1.5px dashed var(--tcg-line-strong);
+  color: var(--tcg-fg-muted);
+}
+
+.tcg-cut-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 2px 4px;
+  font-size: 12px;
+}
+
+.tcg-cut-state .tcg-board-clock {
+  grid-column: auto;
+}
+
+/* Ties: everyone on equal points, unordered, because no tie-break rule is applied. */
+.tcg-cut-tie {
+  flex: none;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--tcg-line);
+}
+
+.tcg-cut-tie h3,
+.tcg-cut-chase h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tcg-cut-tie p {
+  margin: 2px 0 6px;
+  color: var(--tcg-fg-muted);
+}
+
+.tcg-cut-tie ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px;
+}
+
+.tcg-board .tcg-cut-chip {
+  display: grid;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--tcg-raised);
+  box-shadow: 0 0 0 1px var(--tcg-line);
+  transition: background-color 0.12s;
+}
+
+.tcg-board .tcg-cut-chip.is-waiting {
+  box-shadow: 0 0 0 1.5px var(--tcg-danger);
+}
+
+/* The cut line: a rule in ink, then everyone below it, best first. */
+.tcg-cut-chase {
+  flex: none;
+  padding-top: 8px;
+  border-top: 2px dashed var(--tcg-fg-muted);
+}
+
+.tcg-cut-chase h3 small {
+  font-weight: 400;
+}
+
+.tcg-cut-chase ol {
+  margin-top: 4px;
+  columns: 420px;
+  column-gap: 16px;
+}
+
+.tcg-cut-chase li {
+  break-inside: avoid;
+}
+
+.tcg-board .tcg-cut-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto minmax(0, auto);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px;
+  border-radius: 6px;
+  transition: background-color 0.12s;
+}
+
+.tcg-cut-row i {
+  color: var(--tcg-fg-muted);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.tcg-cut-row .tcg-cut-state {
+  justify-content: flex-end;
+}
+
+/* A 16-player cut in a narrow pane: the base pairs wrap into two columns under the bracket. */
+@container tcg-cut (max-width: 640px) {
+  .tcg-cut-level.is-many {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 0;
+    padding-top: 26px;
+  }
+
+  .tcg-cut-level.is-many .tcg-cut-pair::before {
+    content: none;
+  }
+
+  .tcg-cut-slot {
+    padding: 4px 2px;
+    font-size: 11px;
+  }
+}
+
+/* Job 4 (orientation), when the view opens: connectors grow upward level by level, then the labels appear.
+   The global reduced-motion rule in styles/app.css turns these off. */
+.tcg-cut-tree .tcg-cut-level::before,
+.tcg-cut-tree .tcg-cut-slot::before,
+.tcg-cut-tree .tcg-cut-pair::before {
+  transform-origin: 50% 100%;
+  animation: tcg-cut-draw 0.28s var(--tcg-cut-ease) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+.tcg-cut-tree .tcg-cut-slot,
+.tcg-cut-tree .tcg-cut-stage,
+.tcg-cut-tree .tcg-cut-crown {
+  animation: tcg-cut-in 0.24s var(--tcg-cut-ease) both;
+  animation-delay: calc(var(--i, 0) * 90ms + 120ms);
+}
+
+.tcg-cut-tree .is-base .tcg-cut-stage {
+  animation: none;
+}
+
+@keyframes tcg-cut-draw {
+  from { transform: scaleY(0); }
+}
+
+@keyframes tcg-cut-in {
+  from { opacity: 0; }
+}
+
+/* Reduced motion: the bracket is simply there (the global rule keeps delays, which would hide it for a moment),
+   and a new judge call is marked by its red alone. */
+@media (prefers-reduced-motion: reduce) {
+  .tcg-cut-tree *,
+  .tcg-cut-tree *::before,
+  .tcg-cut-tree .tcg-cut-level::before {
+    animation: none !important;
+  }
+
+  .tcg-cue {
+    display: none;
+  }
+}

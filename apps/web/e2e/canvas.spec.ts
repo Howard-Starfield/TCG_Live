@@ -16,6 +16,34 @@ async function expectRing(page: Page, id: string, kind: 'live' | 'waiting' | nul
   else await expect(node(page, id).locator(`svg.tcg-flow-ring.is-${kind}`)).toHaveCount(1);
 }
 
+test.describe('Top cut, the default view (script step 19)', () => {
+  let demo: DemoProcess;
+  test.beforeAll(async () => { demo = await startDemo({ scenario: { steps: 19 } }); });
+  test.afterAll(async () => { await demo?.kill(); });
+
+  test('opens by default with the judge band above the bracket, ties left open, and opens a match', async ({ page }) => {
+    await openConsole(page, { origin: demo.origin, token: demo.token, appDefaultView: true });
+    await expect(canvas(page)).toHaveAttribute('data-view', 'cut');
+    await expect(page.getByRole('group', { name: 'Canvas view' }).getByRole('button', { name: 'Top cut', exact: true }))
+      .toHaveAttribute('aria-pressed', 'true');
+    const band = canvas(page).getByTestId('judge-band');
+    const cut = canvas(page).getByTestId('top-cut');
+    await expect(band.getByRole('button')).toHaveCount(1);
+    expect((await band.boundingBox())!.y).toBeLessThan((await cut.boundingBox())!.y);
+    // Nobody is separated by points yet, so no seed is chosen: every seed is an open, tied slot.
+    await expect(cut.locator('[data-seed]')).toHaveCount(4);
+    await expect(cut.getByRole('region', { name: /^Tied for seeds 1–4$/ }).getByRole('button')).toHaveCount(4);
+    const box = (await cut.boundingBox())!;
+    const overflow = await cut.evaluate(root => [...root.querySelectorAll('*')]
+      .filter(el => el.getBoundingClientRect().right > root.getBoundingClientRect().right + 1).length);
+    expect(overflow, `nothing past the right edge of a ${Math.round(box.width)} px pane`).toBe(0);
+
+    await cut.getByRole('button', { name: /M1 / }).first().click();
+    await expect(canvas(page)).toHaveAttribute('data-view', 'match');
+    await expect(canvas(page)).toHaveAttribute('data-match', 'M1');
+  });
+});
+
 test.describe('judge called on M1, M2 running (script step 19)', () => {
   let demo: DemoProcess;
   test.beforeAll(async () => { demo = await startDemo({ scenario: { steps: 19 } }); });

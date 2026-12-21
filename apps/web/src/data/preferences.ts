@@ -6,7 +6,7 @@ export const PREFERENCES_KEY = 'tcg-admin.prefs.v1';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type ListTab = 'players' | 'matches' | 'audit' | 'panels' | 'flags';
-export type CanvasView = 'event' | 'match';
+export type CanvasView = 'cut' | 'event' | 'match';
 
 /** Console layout and display preferences, persisted per browser. */
 export interface Preferences {
@@ -38,12 +38,12 @@ export const DEFAULT_PREFERENCES: Preferences = Object.freeze({
   sidebarCollapsed: false,
   theme: 'system',
   listTab: 'players',
-  canvasView: 'event'
+  canvasView: 'cut'
 }) as Preferences;
 
 const THEMES: readonly ThemePreference[] = ['light', 'dark', 'system'];
 const LIST_TABS: readonly ListTab[] = ['players', 'matches', 'audit', 'panels', 'flags'];
-const CANVAS_VIEWS: readonly CanvasView[] = ['event', 'match'];
+const CANVAS_VIEWS: readonly CanvasView[] = ['cut', 'event', 'match'];
 
 const record = (value: unknown): Record<string, unknown> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;

@@ -300,6 +300,8 @@ export function mapSnapshot(input: SnapshotInput): EventSnapshotDto {
     seats: seatsFor(state, identity),
     ...(state.firstRound ? { dynamicRound: true } : {}),
     ...(state.firstRound?.bye ? { pairingBye: state.firstRound.bye } : {}),
+    // Rounds created before the setting existed show the default cut.
+    ...(state.firstRound ? { topCut: state.firstRound.topCut ?? 8 } : {}),
     adminId: identity.adminId,
     members,
     checkins: [...state.checkins], published: state.published,

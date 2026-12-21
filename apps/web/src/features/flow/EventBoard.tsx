@@ -1,14 +1,15 @@
 // The Event view, read top to bottom: stages, matches that need a judge, then everyone grouped by points.
+// BoardTop (stages and the judge band) is shared with the Top cut view.
 import { formatClock, remainingMsAt, type EventSnapshotDto, type JudgeReason } from '@tcg-live/core';
 import { Bell, Check, Circle, Pause, Play, Snowflake, type LucideIcon } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { formatElapsed } from '../../data';
 import { buildTiers, eventStages, judgeQueue, type JudgeMatch, type Tier, type TierMatch } from './board';
 import { useFlowContext, useServerNow } from './context';
 import { describeMatch, seatName, stateWord } from './labels';
 import type { MatchStatus } from './types';
 
-const STATUS: Record<MatchStatus, { label: string; Icon: LucideIcon }> = {
+export const STATUS: Record<MatchStatus, { label: string; Icon: LucideIcon }> = {
   waiting: { label: 'Not started', Icon: Circle },
   setup: { label: 'Setup', Icon: Circle },
   live: { label: 'Live', Icon: Play },
@@ -20,14 +21,39 @@ const STATUS: Record<MatchStatus, { label: string; Icon: LucideIcon }> = {
 
 const REASON: Record<JudgeReason, string> = { dispute: 'Result disputed', called: 'Judge called', expired: 'Time ran out' };
 
-const pointsLabel = (points: number): string => `${points} ${points === 1 ? 'point' : 'points'}`;
+export const pointsLabel = (points: number): string => `${points} ${points === 1 ? 'point' : 'points'}`;
 
 export function EventBoard({ snapshot }: { snapshot: EventSnapshotDto }) {
-  const stages = useMemo(() => eventStages(snapshot), [snapshot]);
   const tiers = useMemo(() => buildTiers(snapshot), [snapshot]);
-  const queue = useMemo(() => judgeQueue(snapshot), [snapshot]);
   return (
     <div className="tcg-board">
+      <BoardTop snapshot={snapshot} />
+      <div className="tcg-board-tiers">
+        {tiers.length === 0 && <p className="tcg-board-empty">Matches appear here once the round is paired.</p>}
+        {tiers.map(tier => <TierSection key={tier.points} tier={tier} ranked={tiers.length > 1} top={tiers[0]!.points} />)}
+      </div>
+    </div>
+  );
+}
+
+/** Judge calls that arrived after the band first rendered, for the length of their cue. Calls already there at load get none. */
+export function useArrivals(keys: string[]): (key: string) => boolean {
+  const arrived = useRef<Map<string, number> | null>(null);
+  const now = Date.now();
+  if (!arrived.current) arrived.current = new Map(keys.map(key => [key, 0]));
+  else for (const key of keys) if (!arrived.current.has(key)) arrived.current.set(key, now);
+  const map = arrived.current;
+  return key => now - (map.get(key) ?? 0) < ARRIVAL_CUE_MS;
+}
+const ARRIVAL_CUE_MS = 900;
+
+/** The event's stages, then every open match that needs a judge, pinned above whatever the view scrolls. */
+export function BoardTop({ snapshot }: { snapshot: EventSnapshotDto }) {
+  const stages = useMemo(() => eventStages(snapshot), [snapshot]);
+  const queue = useMemo(() => judgeQueue(snapshot), [snapshot]);
+  const fresh = useArrivals(queue.map(match => `${match.id}:${match.judge.sinceMs}`));
+  return (
+    <>
       <ol className="tcg-board-stages" aria-label="Event stages">
         {stages.map(stage => (
           <li key={stage.stage} className={`is-${stage.state}`} data-node={stage.stage} data-state={stage.state}>
@@ -40,18 +66,16 @@ export function EventBoard({ snapshot }: { snapshot: EventSnapshotDto }) {
       {queue.length > 0 && (
         <section className="tcg-board-judge" aria-label="Needs a judge" data-testid="judge-band">
           <h3>Needs a judge <span>{queue.length}</span></h3>
-          <ul>{queue.map(match => <li key={match.id}><JudgeRow snapshot={snapshot} match={match} /></li>)}</ul>
+          <ul>{queue.map(match => <li key={match.id}>
+            <JudgeRow snapshot={snapshot} match={match} fresh={fresh(`${match.id}:${match.judge.sinceMs}`)} />
+          </li>)}</ul>
         </section>
       )}
-      <div className="tcg-board-tiers">
-        {tiers.length === 0 && <p className="tcg-board-empty">Matches appear here once the round is paired.</p>}
-        {tiers.map(tier => <TierSection key={tier.points} tier={tier} ranked={tiers.length > 1} top={tiers[0]!.points} />)}
-      </div>
-    </div>
+    </>
   );
 }
 
-function JudgeRow({ snapshot, match }: { snapshot: EventSnapshotDto; match: JudgeMatch }) {
+function JudgeRow({ snapshot, match, fresh }: { snapshot: EventSnapshotDto; match: JudgeMatch; fresh: boolean }) {
   const { openMatch } = useFlowContext();
   const now = useServerNow(true, 1_000);
   const names = match.seats.map(seat => seatName(snapshot, seat)).join(' vs ');
@@ -59,6 +83,8 @@ function JudgeRow({ snapshot, match }: { snapshot: EventSnapshotDto; match: Judg
   return (
     <button type="button" data-judge={match.id} onClick={() => openMatch?.(match.id)}
       aria-label={`Open ${match.id}, needs a judge: ${reasons}, ${names}`}>
+      {/* Job 3 (arrival): a call that comes in while the pane is open rings once, then holds its red. */}
+      {fresh && <span className="tcg-cue" aria-hidden />}
       <span className="tcg-board-mid">{match.id}</span>
       <span className="tcg-board-judge-names"><b>{names}</b><small>{reasons}{match.phase === 'running' && ', still playing'}</small></span>
       <span className="tcg-board-wait">{formatElapsed(match.judge.sinceMs, now)}</span>

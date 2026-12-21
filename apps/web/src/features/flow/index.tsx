@@ -9,6 +9,7 @@ import {
 import { Maximize, Minus, Plus } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { EventBoard } from './EventBoard';
+import { TopCutBoard } from './TopCutBoard';
 import { FlowContext, usePrefersReducedMotion, type FlowContextValue } from './context';
 import { EdgeMarkers, edgeTypes } from './edge';
 import { buildMatchGraph, reconcileGraph, resolveMatchId } from './layout';
@@ -16,14 +17,14 @@ import { nodeTypes } from './nodes';
 import { useThrottledValue } from './throttle';
 import { computeViewport, type PaneSize } from './viewport';
 
-export type FlowView = 'event' | 'match';
+export type FlowView = 'cut' | 'event' | 'match';
 
 export interface LivePreviewProps {
   snapshot: EventSnapshotDto;
   view: FlowView;
   /** The match shown in the Match view; null selects the first match needing attention, else M1. */
   matchId: MatchId | null;
-  /** Choosing a match in the Event view requests the Match view. */
+  /** Choosing a match in the Top cut or Event view requests the Match view. */
   onViewChange(view: FlowView, matchId: MatchId | null): void;
   /** Server-corrected clock for countdowns; defaults to Date.now. */
   getServerNow?: () => number;
@@ -35,7 +36,7 @@ export { GRAPH_UPDATE_INTERVAL_MS, useThrottledValue } from './throttle';
 export type { FlowEdgeState, FlowGraph, FlowNodeState } from './types';
 export { computeViewport, MIN_AUTO_ZOOM } from './viewport';
 
-/** Read-only live view of one event: the Event view (score tiers) or one match's lifecycle. */
+/** Read-only live view of one event: the top cut, the score tiers, or one match's lifecycle. */
 export function LivePreview({ snapshot, view, matchId, onViewChange, getServerNow = Date.now, className }: LivePreviewProps) {
   // Streams can deliver many snapshots per second; the preview follows at most five times a second.
   const throttled = useThrottledValue(snapshot);
@@ -57,7 +58,7 @@ export function LivePreview({ snapshot, view, matchId, onViewChange, getServerNo
   const focusAfterViewChange = useRef(false);
   const context = useMemo<FlowContextValue>(() => ({
     markerPrefix, reducedMotion, getServerNow: stableNow,
-    openMatch: view === 'event'
+    openMatch: view !== 'match'
       ? (id: MatchId) => {
           focusAfterViewChange.current = true;
           onViewChangeRef.current('match', id);
@@ -81,7 +82,7 @@ export function LivePreview({ snapshot, view, matchId, onViewChange, getServerNo
         {view === 'match' && <Legend />}
       </div>
       <FlowContext.Provider value={context}>
-        {view === 'event' ? <EventBoard snapshot={throttled} /> : (
+        {view === 'cut' ? <TopCutBoard snapshot={throttled} /> : view === 'event' ? <EventBoard snapshot={throttled} /> : (
           <ReactFlowProvider>
             <MatchCanvas snapshot={throttled} matchId={shownMatch} markerPrefix={markerPrefix} reducedMotion={reducedMotion} />
           </ReactFlowProvider>
@@ -160,6 +161,7 @@ function ViewSwitcher({ snapshot, view, matchId, onViewChange }: {
 }) {
   return (
     <div className="tcg-flow-toolbar" role="group" aria-label="Canvas view">
+      <button type="button" aria-pressed={view === 'cut'} onClick={() => onViewChange('cut', matchId)}>Top cut</button>
       <button type="button" aria-pressed={view === 'event'} onClick={() => onViewChange('event', matchId)}>Event</button>
       {snapshot.matches.length > 8 ? (
         <select aria-label="Choose a match" value={view === 'match' ? matchId : ''}

@@ -79,7 +79,7 @@ export interface EventState {
   checkins: Player[];
   published: boolean;
   matches: MatchState[];
-  firstRound?: { byePoints: number; bye?: Player };
+  firstRound?: { byePoints: number; bye?: Player; topCut?: number };
   signup?: { capacity?: number; status: 'open' | 'assigned'; roster: string[]; assignment?: Record<Player, string> };
 }
 
@@ -148,9 +148,10 @@ export function createSignupFixture(id: string, durationMs = 60_000, capacity = 
     signup: { status: 'open', roster: [], ...(capacity === 4 ? {} : { capacity }) } };
 }
 
-export function createTournamentFirstRound(id: string, durationMs: number, capacity: number, byePoints: number): EventState {
+export function createTournamentFirstRound(id: string, durationMs: number, capacity: number, byePoints: number, topCut = 8): EventState {
   if (!Number.isFinite(byePoints) || byePoints < 0) throw new RuleError('Invalid bye points.');
-  return { ...createSignupFixture(id, durationMs, capacity), matches: [], firstRound: { byePoints } };
+  if (![4, 8, 16].includes(topCut)) throw new RuleError('Invalid top cut.');
+  return { ...createSignupFixture(id, durationMs, capacity), matches: [], firstRound: { byePoints, topCut } };
 }
 
 function playerActor(actor: ActorId): Player | null {
