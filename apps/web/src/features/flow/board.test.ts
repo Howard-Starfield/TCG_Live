@@ -1,7 +1,7 @@
 import type { EventSnapshotDto, MatchDto, MatchId, Seat } from '@tcg-live/core';
 import { checkin, final, liveDispute, liveInterrupted, signupOpen, FIXTURE_NOW_MS } from '@tcg-live/core/fixtures';
 import { describe, expect, it } from 'vitest';
-import { buildTiers, eventStages, judgeQueue, matchCard, matchNodeState } from './board';
+import { buildTiers, buildTopCut, eventStages, judgeQueue, matchCard, matchNodeState } from './board';
 import { describeMatch, seatName } from './labels';
 
 /** liveDispute with M1 replaced. */
@@ -147,5 +147,41 @@ describe('match cards', () => {
     expect(describeMatch(live, 0)).toContain('time up');
     expect(describeMatch(card(final, 'M2'), 0)).toBe('M2, final, Dee Ross won, Cy Park vs Dee Ross');
     expect(describeMatch(card(checkin, 'M1'), 3_000_000)).toBe('M1, not started, 50:00 left, Ava Chen vs Ben Ortiz');
+  });
+});
+
+describe('top cut', () => {
+  const seedsOf = (snapshot: EventSnapshotDto) => buildTopCut(snapshot)!.slots.map(slot => 'player' in slot ? slot.player.seat : `tie ${slot.tie.seeds.join('-')}`);
+
+  it('seeds players on unique points and leaves a tie at the line open, without choosing between them', () => {
+    const cut = buildTopCut({ ...round([9, 6, 6, 3, 3, 3, 0, 0, 0, 0]), topCut: 4 })!;
+    expect(cut.size).toBe(4);
+    expect(seedsOf({ ...round([9, 6, 6, 3, 3, 3, 0, 0, 0, 0]), topCut: 4 })).toEqual(['P1', 'tie 2-3', 'tie 2-3', 'tie 4-4']);
+    expect(cut.ties.map(tie => [tie.points, tie.seeds, tie.allIn, tie.players.map(player => player.seat)]))
+      .toEqual([[6, [2, 3], true, ['P2', 'P3']], [3, [4, 4], false, ['P4', 'P5', 'P6']]]);
+    expect(cut.line).toBe(3);
+    expect(cut.chasing.map(player => [player.seat, player.behind])).toEqual([['P7', 3], ['P8', 3], ['P9', 3], ['P10', 3]]);
+  });
+
+  it('round 1: one player on a bye is seeded 1 and everyone else ties for the rest', () => {
+    const cut = buildTopCut(round([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]))!;
+    expect(cut.size).toBe(8);
+    expect(cut.slots[0]).toMatchObject({ seed: 1, player: { seat: 'P11', bye: true, card: null } });
+    expect(cut.ties).toHaveLength(1);
+    expect(cut.ties[0]).toMatchObject({ points: 0, seeds: [2, 8], allIn: false });
+    expect(cut.ties[0]!.players).toHaveLength(10);
+    expect(cut.chasing).toEqual([]);
+  });
+
+  it('uses the event setting, shrinks to fit fewer players, and defaults to 8', () => {
+    expect(buildTopCut({ ...round(Array.from({ length: 20 }, (_, i) => i)), topCut: 16 })!.size).toBe(16);
+    expect(buildTopCut({ ...round([3, 0, 0, 3, 3, 0]), topCut: 8 })!).toMatchObject({ size: 4, requested: 8 });
+    expect(buildTopCut(round(Array.from({ length: 12 }, (_, i) => i)))!.size).toBe(8);
+  });
+
+  it('gives each player their match card, and nothing while signup is open', () => {
+    const cut = buildTopCut(round([6, 3, 0, 0]))!;
+    expect(cut.slots[0]).toMatchObject({ seed: 1, player: { seat: 'P1', card: { matchId: 'M1' } } });
+    expect(buildTopCut(signupOpen)).toBeNull();
   });
 });

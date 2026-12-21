@@ -177,6 +177,8 @@ export interface DemoAdminRuntimeOptions {
   keepRetired?: number;
   script?: DemoStep[];
   playerCount?: number;
+  /** Top cut for a tournament-sized demo round (4, 8 or 16); defaults to 8. */
+  topCut?: number;
   /**
    * 'autoplay' (default) applies the scripted admin steps itself. 'interactive' keeps the players acting
    * but pauses wherever an admin decision is required, until the admin's console command lands.
@@ -207,6 +209,7 @@ export class DemoAdminRuntime implements AdminRuntime {
   private readonly finalHoldMs: number;
   private readonly script: DemoStep[];
   private readonly playerCount?: number;
+  private readonly topCut?: number;
   private readonly rooms?: DemoRoomProvider;
   private readonly startedAtMs: number;
   private readonly listeners = new ListenerSet<AdminRuntimeChange>();
@@ -245,6 +248,7 @@ export class DemoAdminRuntime implements AdminRuntime {
     this.keepRetired = options.keepRetired ?? 5;
     this.finalHoldMs = options.finalHoldMs ?? DEMO_FINAL_HOLD_MS;
     this.playerCount = options.playerCount;
+    this.topCut = options.topCut;
     if (options.rooms) this.rooms = options.rooms;
     if (this.playerCount !== undefined) {
       const roster = Array.from({ length: this.playerCount }, (_, index) => ({
@@ -608,7 +612,7 @@ export class DemoAdminRuntime implements AdminRuntime {
     const id = this.newEventId();
     return {
       state: this.playerCount === undefined ? createSignupFixture(id, this.durationMs)
-        : createTournamentFirstRound(id, this.durationMs, this.playerCount, 3),
+        : createTournamentFirstRound(id, this.durationMs, this.playerCount, 3, this.topCut),
       session: {
         event_id: id, application_id: '910000000000000000', guild_id: DEMO_GUILD_ID, channel_id: DEMO_CHANNEL_ID,
         identity_map: { kind: 'signup', adminId: DEMO_ADMIN_ID, ...(this.rooms ? {} : { matchChannels: { ...DEMO_MATCH_CHANNELS } }) },

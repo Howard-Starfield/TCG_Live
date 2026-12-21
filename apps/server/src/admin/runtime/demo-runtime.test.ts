@@ -150,6 +150,16 @@ test('dashboard demo finishes the agreement before any judge decision, then demo
   } finally { await runtime.close(); }
 });
 
+test('a demo round carries its top cut size to the snapshot', async () => {
+  const clock = new FakeClock();
+  const runtime = new DemoAdminRuntime({ clock, playerCount: 20, topCut: 16 });
+  try {
+    runtime.start();
+    clock.advance(12_000);
+    assert.equal((await runtime.snapshot()).topCut, 16);
+  } finally { await runtime.close(); }
+});
+
 for (const size of [5, 8, 9, 100]) {
   test(`large-roster demo pairs ${size} checked-in players once`, async () => {
     const clock = new FakeClock();
@@ -162,6 +172,7 @@ for (const size of [5, 8, 9, 100]) {
       assert.equal(snapshot.matches.length, Math.floor(size / 2));
       assert.equal(new Set(snapshot.matches.flatMap(match => match.seats)).size, size - size % 2);
       assert.equal(Boolean(snapshot.pairingBye), size % 2 === 1);
+      assert.equal(snapshot.topCut, 8, 'a tournament round shows the default top cut');
       if (snapshot.pairingBye) {
         const standing = snapshot.standings.find(row => row.seat === snapshot.pairingBye);
         assert.deepEqual(standing, { seat: snapshot.pairingBye, points: 3, rating: 1200 });

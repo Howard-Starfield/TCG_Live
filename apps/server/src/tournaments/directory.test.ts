@@ -31,7 +31,9 @@ test('draft inputs use a safe game default and reject paths, controls and unknow
     assert.throws(() => parseDraft({ draftId, game: 'pokemon', startsAtMs: value }), DirectoryInputError);
   const customRules = parseDraft({ draftId, game: 'pokemon', swissRules: { byePoints: 2.5, matchFormat: 'bo3' } }).swissRules;
   assert.deepEqual(customRules, { ...DEFAULT_TOURNAMENT_SWISS_RULES, byePoints: 2.5, matchFormat: 'bo3' });
-  for (const swissRules of [null, { byePoints: '3' }, { byePoints: -1 }, { roundCount: 2.5 }, { roundRelease: 'none' }, { unknown: 0 }])
+  assert.equal(parseDraft({ draftId, game: 'pokemon', swissRules: { topCut: 16 } }).swissRules.topCut, 16);
+  for (const swissRules of [null, { byePoints: '3' }, { byePoints: -1 }, { roundCount: 2.5 }, { roundRelease: 'none' }, { unknown: 0 },
+    { topCut: 6 }, { topCut: '8' }, { topCut: 32 }])
     assert.throws(() => parseDraft({ draftId, game: 'pokemon', swissRules }), DirectoryInputError);
   for (const signupCapacity of [3, 100.5, 1001, '100', null])
     assert.throws(() => parseDraft({ draftId, game: 'pokemon', signupCapacity }), DirectoryInputError);

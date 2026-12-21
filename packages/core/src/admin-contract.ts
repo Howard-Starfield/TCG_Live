@@ -178,6 +178,8 @@ export interface EventSnapshotDto {
   signup: null | { status: 'open' | 'assigned'; capacity: number; roster: Snowflake[] };
   seats: Record<Seat, Snowflake | null>;
   pairingBye?: Seat;
+  /** The event's top cut size (4, 8 or 16), from its Swiss rules. Absent for the four-seat practice fixture. */
+  topCut?: number;
   dynamicRound?: boolean;
   adminId: Snowflake;
   members: Record<Snowflake, MemberDto>;       // roster, seats, admin, and members named in the audit

@@ -7,7 +7,7 @@ export interface FlowContextValue {
   reducedMotion: boolean;
   /** Server-corrected clock for countdowns. */
   getServerNow: () => number;
-  /** Set in the Event view only: opens a match's lifecycle. */
+  /** Set in the Top cut and Event views: opens a match's lifecycle. */
   openMatch: ((matchId: MatchId) => void) | null;
 }
 

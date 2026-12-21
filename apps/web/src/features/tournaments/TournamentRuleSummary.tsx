@@ -27,6 +27,7 @@ export function TournamentRuleSummary({ capacity, matchMinutes, swissRules }: {
           <div><dt className="text-fg-muted">Match format</dt><dd>{swissRules.matchFormat === 'bo3' ? 'Best of three' : 'Best of one'}</dd></div>
           <div><dt className="text-fg-muted">Swiss rounds</dt><dd>{swissRules.roundCount || 'Automatic from attendance'}</dd></div>
           <div><dt className="text-fg-muted">Tournament finish</dt><dd>{swissRules.finish === 'playoffs' ? 'Playoffs' : 'Standings'}</dd></div>
+          <div><dt className="text-fg-muted">Top cut</dt><dd>Top {swissRules.topCut ?? 8}</dd></div>
           <div><dt className="text-fg-muted">Next-round release</dt><dd>{swissRules.roundRelease === 'manual' ? 'Organizer releases the round' : 'Automatic after final results'}</dd></div>
           {scoring.map(([label, points]) => <div key={label}><dt className="text-fg-muted">{label}</dt><dd>{points} points</dd></div>)}
         </dl>

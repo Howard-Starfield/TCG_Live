@@ -81,7 +81,7 @@ No placeholder screens are built for any of these.
 - Below 1100 px wide it becomes an overlay sheet.
 
 The panes:
-- **Live preview:** the Event view and the Match view (per-match lifecycle), both read top to bottom. Since 2026-12-20 the Event view is not a canvas: a stage line, a pinned band of matches that need a judge, then matches grouped by points with the leaders on top. Equal points share a rank until tie-break rules are decided. A Rounds view arrives with Swiss.
+- **Live preview:** the Event view and the Match view (per-match lifecycle), both read top to bottom. Since 2026-12-20 the Event view is not a canvas: a stage line, a pinned band of matches that need a judge, then matches grouped by points with the leaders on top. Equal points share a rank until tie-break rules are decided. A Rounds view arrives with Swiss. Since 2026-12-21 the default view is **Top cut**: the bracket the standings would seed now, sized by the tournament's Top cut setting (4, 8 or 16, default 8). Players on equal points are never ordered: they appear as tie groups and their bracket slots stay open. Motion follows `.claude/skills/unslop`.
 - **List preview:** Players, Matches, Audit and Discord panels tabs.
 
 **Visual rules (the open-claude-ui look).**

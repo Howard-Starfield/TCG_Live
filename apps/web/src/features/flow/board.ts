@@ -133,3 +133,79 @@ export function judgeQueue(snapshot: EventSnapshotDto): JudgeMatch[] {
     .filter((match): match is JudgeMatch => match.judge !== null && match.phase !== 'final')
     .sort((a, b) => Number(a.phase === 'running') - Number(b.phase === 'running') || a.judge.sinceMs - b.judge.sinceMs);
 }
+
+/** Bracket order for a seeded cut, so the top two seeds can only meet in the final. */
+export const BRACKET_ORDER: Record<number, readonly number[]> = {
+  2: [1, 2], 4: [1, 4, 2, 3], 8: [1, 8, 4, 5, 2, 7, 3, 6],
+  16: [1, 16, 8, 9, 4, 13, 5, 12, 2, 15, 7, 10, 3, 14, 6, 11]
+};
+
+export interface CutPlayer {
+  seat: Seat; name: string; points: number;
+  /** Shared by everyone on the same points. */
+  rank: number;
+  bye: boolean;
+  /** This round's match; null on a pairing bye. */
+  card: MatchCardData | null;
+}
+/** Players on equal points whose seeds the standings cannot separate. No tie-break is applied. */
+export interface CutTie {
+  points: number;
+  /** The seeds they share, first and last. */
+  seeds: [number, number];
+  players: CutPlayer[];
+  /** True when they are all in; false when there are more of them than places left at the line. */
+  allIn: boolean;
+}
+export type CutSlot = { seed: number; player: CutPlayer } | { seed: number; tie: CutTie };
+export interface TopCut {
+  /** The bracket drawn: the event's setting, or smaller when there are fewer players. */
+  size: number;
+  requested: number;
+  /** Points held by the last place inside the cut. */
+  line: number;
+  /** One entry per seed, 1 first. */
+  slots: CutSlot[];
+  ties: CutTie[];
+  /** Below the line, best first, with the points they are short of it. */
+  chasing: Array<CutPlayer & { behind: number }>;
+}
+
+/**
+ * The top cut if it were made from the current standings. Players on equal points share their seeds and are never
+ * ordered among themselves, because the tie-break rules are not decided. Null until there are seated matches.
+ */
+export function buildTopCut(snapshot: EventSnapshotDto): TopCut | null {
+  if (snapshot.signup?.status === 'open' || snapshot.matches.length === 0 || snapshot.standings.length < 2) return null;
+  const requested = snapshot.topCut ?? 8;
+  let size = 2;
+  while (size * 2 <= Math.min(requested, snapshot.standings.length)) size *= 2;
+  const cards = new Map<Seat, MatchCardData>();
+  for (const match of snapshot.matches) {
+    const card = matchCard(snapshot, match);
+    for (const seat of match.seats) cards.set(seat, card);
+  }
+  const players = snapshot.standings.map(({ seat, points }): CutPlayer => ({
+    seat, points, name: seatName(snapshot, seat), bye: snapshot.pairingBye === seat, card: cards.get(seat) ?? null,
+    rank: 1 + snapshot.standings.filter(other => other.points > points).length
+  }));
+  // Seat order inside a group is only a stable drawing order, never a ranking.
+  const byPoints = new Map<number, CutPlayer[]>();
+  for (const player of players) byPoints.set(player.points, [...byPoints.get(player.points) ?? [], player]);
+  const slots: CutSlot[] = [], ties: CutTie[] = [], chasing: TopCut['chasing'] = [];
+  let above = 0, line = 0;
+  for (const [points, group] of [...byPoints].sort((a, b) => b[0] - a[0])) {
+    const first = above + 1, last = above + group.length;
+    if (first <= size) {
+      line = points;
+      if (group.length === 1) slots.push({ seed: first, player: group[0]! });
+      else {
+        const tie: CutTie = { points, seeds: [first, Math.min(last, size)], players: group, allIn: last <= size };
+        ties.push(tie);
+        for (let seed = first; seed <= tie.seeds[1]; seed++) slots.push({ seed, tie });
+      }
+    } else chasing.push(...group.map(player => ({ ...player, behind: line - player.points })));
+    above = last;
+  }
+  return { size, requested, line, slots, ties, chasing };
+}

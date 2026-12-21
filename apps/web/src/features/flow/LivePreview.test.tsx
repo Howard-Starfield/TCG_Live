@@ -38,6 +38,34 @@ const liveDisputeLater: EventSnapshotDto = {
     judge: { reasons: ['dispute', 'called'], sinceMs: FIXTURE_NOW_MS, raisedBy: ['C', 'D'] } }]
 };
 
+describe('LivePreview, Top cut view', () => {
+  it('renders every fixture without errors', () => {
+    for (const snapshot of Object.values(snapshots)) {
+      const { unmount } = renderPreview({ snapshot, view: 'cut' });
+      expect(screen.getByTestId('live-preview')).toHaveAttribute('data-view', 'cut');
+      expect(screen.getByRole('button', { name: 'Top cut' })).toHaveAttribute('aria-pressed', 'true');
+      unmount();
+    }
+  });
+
+  it('keeps the judge band above the bracket and shows a tie as a tie, with no seeds chosen', () => {
+    renderPreview({ view: 'cut' });
+    expect(screen.getByTestId('judge-band')).toBeInTheDocument();
+    const cut = screen.getByTestId('top-cut');
+    // Four players and the default top 8: the bracket shrinks to a top 4, and no one is separated by points yet.
+    expect(within(cut).getByText(/top 8 needs more players, so this shows the top 4/)).toBeInTheDocument();
+    expect(within(cut).getByRole('region', { name: /^Tied for seeds 1–4$/ })).toBeInTheDocument();
+    expect(cut.querySelectorAll('[data-seed]')).toHaveLength(4);
+  });
+
+  it('opens a player\'s match from the top cut', async () => {
+    const { onViewChange } = renderPreview({ view: 'cut' });
+    const chip = screen.getAllByRole('button', { name: /M1 / })[0]!;
+    await userEvent.click(chip);
+    expect(onViewChange).toHaveBeenCalledWith('match', 'M1');
+  });
+});
+
 describe('LivePreview', () => {
   it('renders every fixture in both views in jsdom', () => {
     for (const snapshot of Object.values(snapshots)) {

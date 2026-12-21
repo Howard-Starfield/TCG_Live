@@ -278,7 +278,7 @@ export async function activateSignupDraft(config: PrivateDiscordConfig, eventId:
   return withClient(client => transaction(client, async () => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('tcg_live_signup_activation'))");
     if (!ownsRuntime()) throw new RuleError('The bot is unavailable. Retry when Discord reconnects.');
-    const { rows: [draft] } = await client.query<{ game: NonNullable<TournamentDetailsDto['game']>; match_minutes: number; signup_channel_id: string | null; signup_capacity: number | null; starts_at_ms: string | null; signup_opens_at_ms: string | null; is_template: boolean; swiss_rules: { byePoints?: number } | null }>(
+    const { rows: [draft] } = await client.query<{ game: NonNullable<TournamentDetailsDto['game']>; match_minutes: number; signup_channel_id: string | null; signup_capacity: number | null; starts_at_ms: string | null; signup_opens_at_ms: string | null; is_template: boolean; swiss_rules: { byePoints?: number; topCut?: number } | null }>(
       'SELECT game, match_minutes, signup_channel_id, signup_capacity, starts_at_ms, signup_opens_at_ms, is_template, swiss_rules FROM public.tcg_tournament_directory WHERE id = $1 FOR UPDATE', [eventId]);
     if (!draft) throw new RuleError('This draft no longer exists.');
     if (draft.is_template) throw new RuleError('Create a tournament from this template before opening signup.');
@@ -325,7 +325,8 @@ export async function activateSignupDraft(config: PrivateDiscordConfig, eventId:
     }
     const now = Date.now();
     const event = createTournamentFirstRound(eventId, draft.match_minutes * 60_000, draft.signup_capacity ?? DEFAULT_SIGNUP_CAPACITY,
-      draft.swiss_rules?.byePoints ?? DEFAULT_TOURNAMENT_SWISS_RULES.byePoints);
+      draft.swiss_rules?.byePoints ?? DEFAULT_TOURNAMENT_SWISS_RULES.byePoints,
+      draft.swiss_rules?.topCut ?? DEFAULT_TOURNAMENT_SWISS_RULES.topCut);
     if (draft.starts_at_ms != null) event.startsAtMs = Number(draft.starts_at_ms);
     if (active) await client.query(
       "UPDATE public.tcg_rehearsal_sessions SET status = 'retired', retired_at_ms = $2, checkin_message_id = NULL, m1_message_id = NULL, m2_message_id = NULL WHERE event_id = $1",

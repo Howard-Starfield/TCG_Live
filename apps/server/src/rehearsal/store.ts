@@ -68,6 +68,7 @@ export function verifyState(state: EventState, id: string, version: number): voi
   if (state.firstRound) {
     const participants = [...state.matches.flatMap(match => match.players), ...(state.firstRound.bye ? [state.firstRound.bye] : [])];
     if (!signup || !Number.isFinite(state.firstRound.byePoints) || state.firstRound.byePoints < 0 ||
+        (state.firstRound.topCut !== undefined && ![4, 8, 16].includes(state.firstRound.topCut)) ||
         new Set(state.checkins).size !== state.checkins.length || state.checkins.some(seat => !signup.assignment?.[seat]) ||
         (state.published ? participants.length !== state.checkins.length || new Set(participants).size !== participants.length ||
           participants.some(seat => !state.checkins.includes(seat)) || state.matches.some((match, i) => match.id !== `M${i + 1}`)
