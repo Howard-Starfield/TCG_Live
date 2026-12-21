@@ -1,3 +1,4 @@
+import { dataFile } from '../portable.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,7 +49,7 @@ export function sameOverwrites(left: readonly RoomOverwrite[], right: readonly R
   return normalize(left) === normalize(right);
 }
 
-const ROOM_BACKUP_DIRECTORY = fileURLToPath(new URL('../../../../data/discord-room-overwrites/', import.meta.url));
+const ROOM_BACKUP_DIRECTORY = dataFile('discord-room-overwrites');
 
 /** The overwrites saved before the bot first changed this room, or null when there is no (readable) backup. */
 export async function readRoomOverwritesBackup(guildId: string, roomId: string, directory = ROOM_BACKUP_DIRECTORY): Promise<RoomOverwrite[] | null> {

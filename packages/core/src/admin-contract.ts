@@ -45,6 +45,8 @@ export interface SessionDto {
   setup?: true;
   /** Authenticated game artwork settings are mounted in this runtime. */
   artwork?: true;
+  discordTokenManagement?: true;
+  portable?: true;
   /** The separate tournament directory is available to this session. */
   tournaments?: true;
   /** Match evidence routes are mounted in this runtime. */
@@ -56,6 +58,10 @@ export interface SessionDto {
   /** Guided start: GET/PUT /api/v1/settings/local (Allow dashboard actions, voice monitoring) is mounted. */
   localSettings?: true;
 }
+export interface PortableUpdateDto { current: string; version: string | null; state: 'idle' | 'available' | 'installing' | 'installed' | 'failed' }
+
+export interface DiscordTokenStatusDto { preview: string | null; restartRequired: boolean }
+
 export interface SessionGrantDto { token: string; session: SessionDto }   // bearer token; kept in sessionStorage
 
 export interface SetupSelectionDto {

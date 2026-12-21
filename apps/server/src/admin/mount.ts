@@ -32,6 +32,7 @@ export interface AdminHandlerOptions {
   printLoginUrl?: (url: string) => void;
   /** Mounted only by the guided first-start entry. */
   setup?: SetupService;
+  discordTokens?: import('../onboarding/token-store.js').DiscordTokenStore;
   artwork?: ArtworkStore;
   applyArtwork?: () => Promise<ArtworkApplyResult>;
   tournaments?: TournamentDirectory;

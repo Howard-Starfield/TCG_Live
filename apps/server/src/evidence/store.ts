@@ -1,3 +1,4 @@
+import { dataFile } from '../portable.js';
 // Evidence rows (tcg_evidence). This module owns database state and the on-disk path layout only;
 // file I/O (upload streaming, type sniffing, playback, retention) builds on these helpers.
 import { randomUUID } from 'node:crypto';
@@ -15,7 +16,7 @@ import { OpsConflictError, OpsInputError, OpsNotFoundError } from '../ops/errors
 import { readableText, SNOWFLAKE, UUID } from '../ops/http.js';
 import { requireEvidenceRepliesSchema, requireEvidenceSchema } from './schema.js';
 
-export const DEFAULT_EVIDENCE_DIR = fileURLToPath(new URL('../../../../data/evidence/', import.meta.url));
+export const DEFAULT_EVIDENCE_DIR = dataFile('evidence');
 const RELATIVE_PATH = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([a-z0-9]{2,4})$/;
 
 /** Server-only view: the DTO plus the relative storage path. Never send storagePath to a client. */

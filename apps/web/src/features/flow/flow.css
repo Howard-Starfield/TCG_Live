@@ -11,20 +11,10 @@
   }
 }
 
-@keyframes tcg-flow-breathe {
-  0%,
-  100% {
-    transform: scale(0.75);
-    opacity: 0.6;
-  }
-  50% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
 .tcg-flow {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -34,6 +24,21 @@
   color: var(--tcg-fg);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+}
+
+.tcg-flow-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px 6px;
+}
+
+.tcg-flow-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
 
 .tcg-flow .react-flow {
@@ -232,217 +237,6 @@
   background: var(--tcg-warning);
 }
 
-/* Stage node: a square with its label underneath. */
-.tcg-flow-stage {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-}
-
-.tcg-flow-stage-icon {
-  width: 22px;
-  height: 22px;
-  color: var(--tcg-fg-muted);
-  stroke-width: 1.75;
-}
-
-.tcg-flow-stage.is-live .tcg-flow-stage-icon {
-  color: var(--tcg-accent-text);
-}
-
-.tcg-flow-stage-label {
-  position: absolute;
-  top: calc(100% + 9px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 5px 2px;
-  border-radius: 6px;
-  /* Edges leaving a stage downwards (top-to-bottom layout) pass under the label, not through it. */
-  background: color-mix(in srgb, var(--tcg-canvas) 88%, transparent);
-  text-align: center;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.tcg-flow-stage-label b {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.tcg-flow-stage-label span {
-  display: block;
-  margin-top: 1px;
-  font-size: 10.5px;
-  line-height: 1.3;
-  color: var(--tcg-fg-subtle);
-}
-
-/* Match card. */
-.tcg-flow-match {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  width: 196px;
-  height: 88px;
-  padding: 8px 11px 7px;
-}
-
-.tcg-flow-match.is-interactive {
-  cursor: pointer;
-}
-
-.tcg-flow-match.is-interactive:hover {
-  box-shadow: 0 0 0 6px var(--tcg-line-faint), 0 6px 18px -8px rgb(0 0 0 / 0.18);
-}
-
-.tcg-flow-match-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 20px;
-  min-width: 0;
-}
-
-.tcg-flow-mid {
-  flex: none;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--tcg-sunken);
-  color: var(--tcg-fg-muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.4;
-}
-
-.tcg-flow-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--tcg-fg-subtle);
-  font-size: 9.5px;
-  font-weight: 650;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.tcg-flow-status svg {
-  flex: none;
-  width: 11px;
-  height: 11px;
-}
-
-.tcg-flow-status.is-live {
-  color: var(--tcg-accent-text);
-}
-
-.tcg-flow-status.is-judge {
-  color: var(--tcg-danger);
-}
-
-.tcg-flow-status.is-interrupted {
-  color: var(--tcg-warning);
-}
-
-.tcg-flow-status.is-final {
-  color: var(--tcg-success);
-}
-
-.tcg-flow-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: tcg-flow-breathe 2s var(--ease-in-out-soft) infinite;
-}
-
-.tcg-flow-clock {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.tcg-flow-clock[data-clock-state="frozen"] {
-  color: var(--tcg-fg-muted);
-}
-
-.tcg-flow-match.is-done .tcg-flow-clock {
-  color: var(--tcg-fg-subtle);
-  font-weight: 500;
-}
-
-.tcg-flow-clock[data-clock-state="interrupted"] {
-  color: var(--tcg-warning);
-}
-
-.tcg-flow-clock small {
-  font-family: var(--font-sans);
-  font-size: 9.5px;
-  font-weight: 600;
-}
-
-.tcg-flow-seat-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: 12px;
-  line-height: 20px;
-}
-
-.tcg-flow-seat {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
-  background: var(--tcg-sunken);
-  color: var(--tcg-fg-muted);
-  font-size: 9.5px;
-  font-weight: 650;
-  line-height: 1;
-}
-
-.tcg-flow-seat-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tcg-flow-seat-meta {
-  flex: none;
-  margin-left: auto;
-  color: var(--tcg-fg-subtle);
-  font-size: 10.5px;
-  white-space: nowrap;
-}
-
-.tcg-flow-seat-meta.tone-success {
-  color: var(--tcg-success);
-}
-
-.tcg-flow-seat-meta.tone-danger {
-  color: var(--tcg-danger);
-}
-
-.tcg-flow-seat-meta.tone-accent {
-  color: var(--tcg-accent-text);
-}
-
-/* Lifecycle step chip. */
 .tcg-flow-step {
   --tcg-flow-radius: 12px;
   display: flex;
@@ -719,7 +513,7 @@
 }
 
 @container (max-width: 440px) {
-  .tcg-flow-legend-panel {
+  .tcg-flow-legend {
     display: none;
   }
 }
@@ -739,8 +533,7 @@
 /* ---------- Reduced motion: static rings, no dash flow (the traveling dot is not rendered). ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .tcg-flow .tcg-flow-edge,
-  .tcg-flow-status-dot {
+  .tcg-flow .tcg-flow-edge {
     animation: none !important;
   }
   .tcg-flow-ring-head,

@@ -63,9 +63,10 @@ test.describe('keyboard paths (1440 px)', () => {
       expect(index, `${name} in ${JSON.stringify(labels)}`).toBeGreaterThan(last);
       last = index;
     }
-    const dockStops = await tabUntil(page, item => item.label === 'Zoom in');
+    // The stock demo is still in signup here, so the Event view has no match buttons yet: the dock ends at the switcher.
+    const dockStops = await tabUntil(page, item => item.label === 'Match M2');
     const dockLabels = dockStops.map(item => item.label);
-    for (const name of ['Resize previews', 'Close live preview', 'Event', 'Match M1', 'Match M2', 'Fit view']) {
+    for (const name of ['Resize previews', 'Close live preview', 'Event', 'Match M1', 'Match M2']) {
       expect(dockLabels.some(label => label.startsWith(name)), `${name} in ${JSON.stringify(dockLabels)}`).toBe(true);
     }
     const all = [...topBar, ...dockStops];
@@ -132,20 +133,21 @@ test.describe('reduced motion', () => {
   test('static rings, no dash flow and no traveling dot', async ({ page }) => {
     await openConsole(page, { origin: demo.origin, token: demo.token });
     await expect(canvas(page)).toHaveAttribute('data-reduced-motion', 'true');
-    await expect(canvas(page).locator('[data-node="M2"]')).toHaveAttribute('data-state', 'live');
-    await expect(canvas(page).locator('path.tcg-flow-edge.is-active')).not.toHaveCount(0);
-    await expect(canvas(page).locator('g.tcg-flow-traveler')).toHaveCount(0);
+    const view = (name: string) => page.getByRole('group', { name: 'Canvas view' }).getByRole('button', { name });
     const style = (selector: string, property: 'display' | 'animationName' | 'opacity') => canvas(page).locator(selector).first()
       .evaluate((element, name) => getComputedStyle(element)[name], property);
-    expect(await style('[data-node="M2"] .tcg-flow-ring-head', 'display')).toBe('none');
-    expect(await style('[data-node="M1"] .tcg-flow-ring-head', 'display')).toBe('none');
-    expect(await style('[data-node="M2"] .tcg-flow-ring-track', 'opacity')).toBe('1');
-    expect(await style('path.tcg-flow-edge.is-active', 'animationName')).toBe('none');
+
+    await view('Match M1').click();
+    await expect(canvas(page).locator('[data-node="judge"]')).toHaveAttribute('data-state', 'waiting');
+    expect(await style('[data-node="judge"] .tcg-flow-ring-head', 'display')).toBe('none');
     expect(await style('path.tcg-flow-edge.is-waiting', 'animationName')).toBe('none');
 
-    await page.getByRole('group', { name: 'Canvas view' }).getByRole('button', { name: 'Match M2' }).click();
+    await view('Match M2').click();
     await expect(canvas(page).locator('path.tcg-flow-edge.is-active')).not.toHaveCount(0);
     await expect(canvas(page).locator('g.tcg-flow-traveler')).toHaveCount(0);
+    expect(await style('[data-node="running"] .tcg-flow-ring-head', 'display')).toBe('none');
+    expect(await style('[data-node="running"] .tcg-flow-ring-track', 'opacity')).toBe('1');
+    expect(await style('path.tcg-flow-edge.is-active', 'animationName')).toBe('none');
   });
 });
 

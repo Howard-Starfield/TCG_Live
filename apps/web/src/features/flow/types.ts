@@ -1,5 +1,5 @@
-// Graph model for the Live preview canvas. Everything here is plain data produced by the pure
-// layout functions in layout.ts; the React Flow node and edge components only render it.
+// Plain data for the Live preview, produced by the pure functions in board.ts (Event view) and layout.ts
+// (Match view); the components only render it.
 import type { Edge, Node } from '@xyflow/react';
 import type { ClockDto, JudgeReason, MatchId, MatchPhase, Seat } from '@tcg-live/core';
 
@@ -27,7 +27,7 @@ export type FlowEdgeState = typeof EDGE_STATES[number];
 export type StageId = 'signup' | 'checkin' | 'round' | 'standings';
 export type StepId = 'ready' | 'running' | 'paused' | 'proposal' | 'confirm' | 'dispute' | 'judge' | 'final';
 
-export type StageNodeData = {
+export type StageData = {
   stage: StageId;
   title: string;
   subtitle: string;
@@ -46,7 +46,7 @@ export type SeatRow = {
   tone: SeatTone;
 };
 
-export type MatchNodeData = {
+export type MatchCardData = {
   matchId: MatchId;
   state: FlowNodeState;
   status: MatchStatus;
@@ -69,10 +69,8 @@ export type StepNodeData = {
   phase: MatchPhase;
 };
 
-export type StageFlowNode = Node<StageNodeData, 'stage'>;
-export type MatchFlowNode = Node<MatchNodeData, 'match'>;
 export type StepFlowNode = Node<StepNodeData, 'step'>;
-export type FlowNode = StageFlowNode | MatchFlowNode | StepFlowNode;
+export type FlowNode = StepFlowNode;
 
 export type FlowEdgeData = {
   state: FlowEdgeState;
@@ -85,22 +83,14 @@ export type FlowEdgeData = {
 
 export type FlowEdge = Edge<FlowEdgeData, 'flow'>;
 
-/**
- * Left-to-right for wide panes and top-to-bottom for tall or narrow ones. The Event view has two tighter
- * forms for short panes, without the edge labels that repeat stage subtitles and match cards:
- * `compact` (top to bottom, for short narrow panes) and `strip` (left to right, for short wide ones).
- */
-export type FlowOrientation = 'horizontal' | 'vertical' | 'compact' | 'strip';
-
 export interface FlowRect { x: number; y: number; width: number; height: number }
 
 export interface FlowGraph {
-  /** Changes only when the layout itself changes (view, match or orientation), never on a data update. */
+  /** Changes only with the match shown, never on a data update. */
   layoutKey: string;
-  orientation: FlowOrientation;
   nodes: FlowNode[];
   edges: FlowEdge[];
-  /** Everything drawn, in flow pixels: nodes plus the labels under stage nodes. */
+  /** Everything drawn, in flow pixels: every node box. */
   bounds: FlowRect;
   /** Where play is happening (the centre of live, waiting and current nodes), or null. */
   focus: { x: number; y: number } | null;

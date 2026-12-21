@@ -18,10 +18,11 @@ import { startServer, type RunningServer } from '../server.js';
 import type { MatchRoomSetupSink } from '../admin-tools/match-rooms/service-port.js';
 import { pgMatchRoomSetupSink } from '../admin-tools/match-rooms/service.js';
 import { discordSetupDiscovery } from './discord.js';
+import { configuredToken, DiscordTokenStore } from './token-store.js';
 import { SetupService } from './service.js';
 import { LocalSettings } from './settings.js';
 
-const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+import { projectRoot as PROJECT_ROOT } from '../portable.js';
 
 /** Uses an argument list, never a shell command or untrusted URL. */
 export function openDefaultBrowser(url: string, platform = process.platform,
@@ -88,7 +89,8 @@ export async function runGuidedStart(options: GuidedStartOptions = {}): Promise<
   useGuidedSettings(localSettings);
   const adminConfig = readAdminConfig('discord');
   const healthConfig = readConfig();
-  const token = process.env.TCG_DISCORD_TOKEN?.trim() || process.env.DISCORD_BOT_TOKEN?.trim() || null;
+  const token = configuredToken(PROJECT_ROOT, process.env.TCG_DISCORD_TOKEN?.trim() || process.env.DISCORD_BOT_TOKEN?.trim() || null);
+  const discordTokens = new DiscordTokenStore(PROJECT_ROOT, token);
   const open = (url: string | null) => { if (!options.noBrowser && url) {
     try { (options.openBrowser ?? openDefaultBrowser)(url); } catch { /* Link is printed by the runtime. */ }
   } };
@@ -120,7 +122,7 @@ export async function runGuidedStart(options: GuidedStartOptions = {}): Promise<
   const launchBootstrap = async () => {
     if (stopping) return;
     setupHandler = createAdminHandler({ runtime: new BootstrapRuntime(), port: healthConfig.port,
-      mode: 'discord', commandsEnabled: false, webDist: adminConfig.webDist, setup, localSettings,
+      mode: 'discord', commandsEnabled: false, webDist: adminConfig.webDist, setup, discordTokens, localSettings,
       persistentSessions: true, ...(options.launcher ? { launcher: options.launcher } : {}) });
     setupServer = await startServer(healthConfig, { admin: setupHandler });
     const link = setupHandler.loginUrl();
@@ -137,7 +139,7 @@ export async function runGuidedStart(options: GuidedStartOptions = {}): Promise<
     } catch {
       await client.destroy().catch(() => {});
       client = null;
-      setup.unavailable('Discord login is unavailable. Check the bot token in the local .env file.');
+      setup.unavailable('Discord login is unavailable. Check your Discord bot token and restart TCG Live.');
     }
   };
   const recoverBootstrap = async () => {
@@ -155,7 +157,7 @@ export async function runGuidedStart(options: GuidedStartOptions = {}): Promise<
     if (stopping) return;
     localSettings.applyVoice();
     try { liveTask = runPrivateDiscord(config, open, false, fresh,
-      { launcher: options.launcher, browserAutoOpen: !options.noBrowser }); live = await liveTask; }
+      { discordTokens, launcher: options.launcher, browserAutoOpen: !options.noBrowser }); live = await liveTask; }
     catch {
       try { await recoverBootstrap(); }
       catch {
@@ -175,7 +177,7 @@ export async function runGuidedStart(options: GuidedStartOptions = {}): Promise<
       await disconnectDiscovery();
       localSettings.applyVoice();
       try { liveTask = runPrivateDiscord(ready, open, false, false,
-        { launcher: options.launcher, browserAutoOpen: !options.noBrowser }); live = await liveTask; }
+        { discordTokens, launcher: options.launcher, browserAutoOpen: !options.noBrowser }); live = await liveTask; }
       catch { await recoverBootstrap(); }
       return { stop };
     }

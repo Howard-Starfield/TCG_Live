@@ -3,6 +3,7 @@
 /* Per-lane entry files: each lane edits only its own. */
 @import "../ui/ui.css";
 @import "../features/flow/flow.css";
+@import "../features/flow/board.css";
 @import "../features/shell/shell.css";
 @import "../features/lists/lists.css";
 

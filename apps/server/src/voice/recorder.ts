@@ -1,3 +1,4 @@
+import { dataFile } from '../portable.js';
 // Match-room audio recorder: one Ogg Opus evidence file per seated player (kind 'voice', source 'bot').
 // Rows are reserved through the evidence store, files follow its path layout, and a small local journal
 // lists recordings in progress so a crash leaves nothing pending: recovery finalizes intact prefixes
@@ -16,7 +17,7 @@ import { DEFAULT_EVIDENCE_DIR, resolveEvidencePath, type EvidenceStore } from '.
 import type { OpsActor, OpsAuditInput } from '../ops/audit.js';
 import { buildOggPage, OggOpusWriter, OPUS_RATE, PAGE_EOS, readOggPages } from './ogg-writer.js';
 
-export const DEFAULT_VOICE_JOURNAL = fileURLToPath(new URL('../../../../data/voice-recordings.json', import.meta.url));
+export const DEFAULT_VOICE_JOURNAL = dataFile('voice-recordings.json');
 export const RECORDER_ACTOR: OpsActor = Object.freeze({ kind: 'bot', id: 'voice-recorder' });
 /** Storage is re-checked on this tick, but the (directory-walking) quota check runs only when enough was written or enough time passed. */
 export const STORAGE_CHECK_MS = 30_000;

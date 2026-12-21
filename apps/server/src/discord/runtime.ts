@@ -552,7 +552,7 @@ function readAdminSettings(): AdminConfig {
 export async function runPrivateDiscord(config: PrivateDiscordConfig = readPrivateDiscordConfig(process.env, true),
   onReady?: (loginUrl: string | null) => void, manageSignals = true,
   initializeFresh = false, guided?: { launcher?: { instanceId: string; secret: string };
-    browserAutoOpen?: boolean }): Promise<{ stop(): Promise<void> }> {
+    discordTokens?: DiscordAdminOptions['discordTokens']; browserAutoOpen?: boolean }): Promise<{ stop(): Promise<void> }> {
   const healthConfig = readConfig();
   const adminConfig = readAdminSettings();
   const artwork = defaultArtworkStore();
@@ -737,7 +737,7 @@ export async function runPrivateDiscord(config: PrivateDiscordConfig = readPriva
         onSettingsSaved: settings => featureEvents.emit({ type: 'adminToolsSettingsChanged', settings }),
         onChanged: (area, id) => featureEvents.emit({ type: 'adminToolsChanged', area, id }),
         permissions: permissionMonitor },
-      ...(guided ? { persistentSessions: true, ...(guided.launcher ? { launcher: guided.launcher } : {}) } : {}) });
+      ...(guided ? { discordTokens: guided.discordTokens, persistentSessions: true, ...(guided.launcher ? { launcher: guided.launcher } : {}) } : {}) });
     health = await startServer(healthConfig, admin ? { admin: admin.handler } : {});
     admin?.announce();
     ensureActive();

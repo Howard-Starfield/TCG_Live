@@ -136,7 +136,7 @@ export class SetupService {
     catch (error) { prerequisite ??= (error as Error).message; }
     const selection = active ? { ...selectionFromSession(active),
       ...(profile.selection?.matchRooms ? { matchRooms: profile.selection.matchRooms } : {}) } : profile.selection;
-    if (!this.options.token) prerequisite ??= 'Set TCG_DISCORD_TOKEN or DISCORD_BOT_TOKEN in the local .env file.';
+    if (!this.options.token) prerequisite ??= 'Add your Discord bot token below or set TCG_DISCORD_TOKEN in the local .env file, then restart TCG Live.';
     if (this.discoveryIssue) prerequisite ??= this.discoveryIssue;
     if (!this.discovery && !prerequisite) prerequisite = 'Discord is connecting. Refresh this page shortly.';
     if (active && this.discovery && active.application_id !== this.discovery.applicationId)

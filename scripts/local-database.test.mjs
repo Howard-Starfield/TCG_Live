@@ -108,6 +108,20 @@ test('exact legacy URL reuses only authenticated cluster at this checkout data d
     assert.equal(record.dataDirectory, data);
   }));
 
+test('portable adoption saves relative paths after verifying the legacy cluster', async () =>
+  fixture(async ({ root, bin, data }) => {
+    await legacy(root, data);
+    const { factory } = fakeClient(data);
+    await ensureLocalDatabase({ root, env: {}, portableLayout: true, dependencies: {
+      runtimeBinDirectory: bin, occupied: async () => true, clientFactory: factory,
+      runCommand: async () => 'postgres (PostgreSQL) 18.6'
+    } });
+    const saved = JSON.parse(await readFile(path.join(root, 'data', 'local-database.json'), 'utf8'));
+    assert.equal(saved.adoptedLegacy, true);
+    assert.equal(saved.dataDirectory, path.join('data', 'postgres'));
+    assert.equal(saved.binDirectory, path.join('.local', 'postgresql', 'pgsql', 'bin'));
+  }));
+
 test('occupied wrong server is refused before any provisioning', async () =>
   fixture(async ({ root, bin, data }) => {
     await legacy(root, data);

@@ -1,6 +1,6 @@
 // Pure text helpers for the canvas: names from the members directory and accessible descriptions.
 import { formatClock, type ClockDto, type EventSnapshotDto, type Seat } from '@tcg-live/core';
-import type { FlowNodeState, MatchNodeData, StageNodeData, StepNodeData } from './types';
+import type { FlowNodeState, MatchCardData, StepNodeData } from './types';
 
 /** Display name for a seat, from `snapshot.seats` and `snapshot.members`. */
 export function seatName(snapshot: EventSnapshotDto, seat: Seat): string {
@@ -24,11 +24,6 @@ export function stateWord(state: FlowNodeState): string {
   return STATE_WORDS[state];
 }
 
-/** For example "Check-in, in progress, 3 / 4 in". */
-export function describeStage(data: StageNodeData): string {
-  return [data.title, stateWord(data.state), data.subtitle].filter(Boolean).join(', ');
-}
-
 /**
  * Remaining time for an accessible name. A running clock is rounded to whole minutes so the name
  * does not change every second (the exact time is visible text); a stopped clock is exact.
@@ -45,7 +40,7 @@ export function spokenRemaining(clock: ClockDto, remainingMs: number): string {
  * Accessible label for a match card, for example "M2, paused, judge needed: dispute, 22:25 left".
  * `remainingMs` is the clock at render time; a running clock is spoken in whole minutes.
  */
-export function describeMatch(data: MatchNodeData, remainingMs: number): string {
+export function describeMatch(data: MatchCardData, remainingMs: number): string {
   const parts: string[] = [data.matchId];
   if (!data.published) parts.push('not started');
   else parts.push(data.phase);

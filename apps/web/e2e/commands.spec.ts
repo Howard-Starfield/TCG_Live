@@ -152,7 +152,7 @@ test.describe('interactive demo: the whole script answered from the console', ()
     await expect(dialog).toHaveCount(0);
     await expectToast(page, 'M1 resumed by judge override');
     await expectConsoleActivity(page, /Resumed M1.*Judge checked the board state\./);
-    // The clock runs again; the judge call stays on record, so the node keeps its judge ring ("play resumed").
+    // The clock runs again; the judge call stays on record, so the match stays in the judge band ("play resumed").
     await expect(canvas(page).getByTestId('clock-M1')).toHaveAttribute('data-clock-state', 'running');
     await expect(canvas(page).locator('[data-node="M1"]')).toHaveAttribute('aria-label', /^M1, running/);
     // C proposes, D disputes, D proposes, C disputes: M2 needs a judge's ruling.
