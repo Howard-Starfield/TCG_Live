@@ -84,7 +84,7 @@ test('token settings protect writes and expose only a masked saved value across 
     assert.equal(new DiscordTokenStore(root, 'short').status().preview, '••••••');
     const saved = await post(body);
     assert.equal(saved.status, 200);
-    const masked = { preview: 'ABCD••••••1234', restartRequired: true };
+    const masked = { preview: 'ABCD••••••', restartRequired: true };
     assert.deepEqual(saved.json(), masked);
     const get = await call(harness.port, url, { token });
     assert.deepEqual(get.json(), masked);

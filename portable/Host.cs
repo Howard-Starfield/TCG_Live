@@ -80,6 +80,7 @@ internal static class Host {
         info.RedirectStandardInput = true;
         info.RedirectStandardOutput = true;
         info.RedirectStandardError = true;
+        info.StandardErrorEncoding = Encoding.UTF8; // Messages can name a folder with any letters.
             using (var child = Process.Start(info))
             using (var menu = new ContextMenuStrip())
             using (var tray = new NotifyIcon())

@@ -1,11 +1,12 @@
 import { execFile, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { closeSync, openSync } from 'node:fs';
-import { link, lstat, mkdir, mkdtemp, open, readFile, realpath, readdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, realpath, readdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { PrivateFileError, writePrivateFile } from './private-files.mjs';
 
 const execute = promisify(execFile);
 const DATABASE = 'tcg_rehearsal';
@@ -35,44 +36,12 @@ async function readJson(file) {
   }
 }
 
-async function saveManagedRecord(file, record, root) {
-  const scratch = path.join(root, '.local', 'postgresql',
-    '.managed-record-' + randomBytes(12).toString('hex') + '.tmp');
-  await mkdir(path.dirname(scratch), { recursive: true });
-  let handle;
-  try {
-    handle = await open(scratch, 'wx', 0o600);
-    await handle.writeFile(JSON.stringify(record));
-    await handle.sync();
-    await handle.close();
-    handle = undefined;
-    await link(scratch, file); // Atomic exclusive publication; never replace saved credentials.
-  } catch {
+/** Never replaces saved credentials unless `exclusive` is false (moving the cluster to a new port). */
+function saveManagedRecord(file, record, exclusive = true) {
+  try { writePrivateFile(file, JSON.stringify(record), { exclusive }); }
+  catch (error) {
+    if (error instanceof PrivateFileError) throw error;
     throw new Error('Managed PostgreSQL credentials could not be saved safely.');
-  } finally {
-    await handle?.close().catch(() => {});
-    await unlink(scratch).catch(() => {});
-  }
-}
-
-/** Atomic replacement of an existing record (used only to move the cluster to a new port). */
-async function replaceManagedRecord(file, record, root) {
-  const scratch = path.join(root, '.local', 'postgresql',
-    '.managed-record-' + randomBytes(12).toString('hex') + '.tmp');
-  let handle;
-  try {
-    await mkdir(path.dirname(scratch), { recursive: true });
-    handle = await open(scratch, 'wx', 0o600);
-    await handle.writeFile(JSON.stringify(record));
-    await handle.sync();
-    await handle.close();
-    handle = undefined;
-    await rename(scratch, file);
-  } catch {
-    throw new Error('Managed PostgreSQL credentials could not be saved safely.');
-  } finally {
-    await handle?.close().catch(() => {});
-    await unlink(scratch).catch(() => {});
   }
 }
 
@@ -255,14 +224,24 @@ async function verifyApp(record, clientFactory) {
   });
 }
 
+/** The form PostgreSQL stores for scram-sha-256 (RFC 5802/7677); it cannot be turned back into the password. */
+function scramVerifier(password, iterations = 4096) {
+  const salt = randomBytes(16);
+  const salted = pbkdf2Sync(password, salt, iterations, 32, 'sha256');
+  const key = name => createHmac('sha256', salted).update(name).digest();
+  const storedKey = createHash('sha256').update(key('Client Key')).digest();
+  return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey.toString('base64')}:${key('Server Key').toString('base64')}`;
+}
+
 async function provision(record, clientFactory) {
   await withClient({ ...record, database: 'postgres', user: record.adminUser,
     password: record.adminPassword }, clientFactory, async client => {
     const role = await client.query('SELECT rolname, rolsuper, rolcanlogin FROM pg_roles WHERE rolname = $1', [APP]);
     if (!role.rows[0]) {
-      // Password is generated as base64url and is never placed on a command line.
+      // Password is generated as base64url and is never placed on a command line. Only its SCRAM verifier is
+      // sent: PostgreSQL writes a failed statement to server.log, and the password must not end up there.
       if (!/^[A-Za-z0-9_-]+$/.test(record.password)) throw new Error(CREDENTIAL_ERROR);
-      await client.query(`CREATE ROLE ${APP} LOGIN PASSWORD '${record.password}'`);
+      await client.query(`CREATE ROLE ${APP} LOGIN PASSWORD '${scramVerifier(record.password)}'`);
     } else if (role.rows[0].rolsuper || !role.rows[0].rolcanlogin) {
       throw new Error(CREDENTIAL_ERROR);
     }
@@ -383,7 +362,7 @@ export async function ensureLocalDatabase({ root, env = process.env, dependencie
       user: APP, password: safePassword()
     };
     await mkdir(path.dirname(dataDirectory), { recursive: true });
-    await saveManagedRecord(metadataPath, record, projectRoot);
+    saveManagedRecord(metadataPath, record);
     await initialize(record, dataDirectory, binDirectory, run, initdbLog, portableLayout);
   } else if (source === 'managed') {
     const state = await clusterState(dataDirectory);
@@ -420,7 +399,7 @@ export async function ensureLocalDatabase({ root, env = process.env, dependencie
       const port = await selectPort();
       if (!validPort(port) || port === record.port) throw startError();
       record = { ...record, port };
-      await replaceManagedRecord(metadataPath, record, projectRoot);
+      saveManagedRecord(metadataPath, record, false);
       process.stderr.write(`TCG Live: local PostgreSQL moved to port ${port}.\n`);
       try { await startCluster(port); }
       catch { throw startError(); }
@@ -433,10 +412,10 @@ export async function ensureLocalDatabase({ root, env = process.env, dependencie
   catch { throw new Error(CREDENTIAL_ERROR); }
   if (portableLayout && source === 'legacy' && !metadata) {
     // Convert only after verifying the original absolute path, server identity and credentials.
-    await saveManagedRecord(metadataPath, { version: 1, marker: MARKER, adoptedLegacy: true,
+    saveManagedRecord(metadataPath, { version: 1, marker: MARKER, adoptedLegacy: true,
       host: HOST, port: record.port, database: record.database, adminUser: record.adminUser,
       adminPassword: record.adminPassword, user: record.user, password: record.password,
-      dataDirectory: DATA_RELATIVE, binDirectory: BIN_RELATIVE }, projectRoot);
+      dataDirectory: DATA_RELATIVE, binDirectory: BIN_RELATIVE });
   }
   if (!explicit) env.DATABASE_URL = connectionUrl(record);
   return { managed: true, port: Number(record.port), dataDirectory, binDirectory,

@@ -1,12 +1,13 @@
 import { randomBytes, createHash, createHmac } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { link, mkdir, open, readFile, stat, unlink, utimes } from 'node:fs/promises';
+import { mkdir, readFile, stat, unlink, utimes } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureDependencies, ensureLocalSettings } from './dependencies.mjs';
+import { assertPrivateFilesReadable, privateFiles, protectPrivateFiles, writePrivateFile } from './private-files.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const INSTANCE = path.join(ROOT, 'data', 'guided-instance.json');
@@ -108,25 +109,6 @@ async function releaseOwned(file, record) {
     await unlink(file).catch(() => {});
 }
 
-/** Exclusive publication of complete content: a crash never leaves an empty or partial record. */
-async function publishRecord(file, record) {
-  const content = JSON.stringify(record);
-  const scratch = `${file}.${randomBytes(8).toString('hex')}.tmp`;
-  try {
-    const handle = await open(scratch, 'wx', 0o600);
-    try { await handle.writeFile(content); await handle.sync(); }
-    finally { await handle.close(); }
-    try { await link(scratch, file); }
-    catch (error) {
-      if (error.code === 'EEXIST') throw error;
-      // Filesystems without hard links: fall back to an exclusive create.
-      const direct = await open(file, 'wx', 0o600);
-      try { await direct.writeFile(content); }
-      finally { await direct.close(); }
-    }
-  } finally { await unlink(scratch).catch(() => {}); }
-}
-
 export function recoveryPorts(root) {
   const hash = createHash('sha256').update(root).digest();
   return Array.from({ length: 8 }, (_, attempt) => 40_000 + (hash.readUInt16BE(0) + attempt * 997) % 20_000);
@@ -193,6 +175,8 @@ export async function claimOrReuse({ root = ROOT, file = INSTANCE,
   const record = { version: 1, projectRoot: root, pid: process.pid, port,
     instanceId: randomBytes(24).toString('base64url'), secret: randomBytes(32).toString('base64url') };
   await mkdir(path.dirname(file), { recursive: true });
+  const secrets = privateFiles(root);
+  assertPrivateFilesReadable(secrets);
   const deadline = now() + maxWaitMs;
   // Owner gone: dead PID, or (the PID may have been reused) no identity answer, no listener on its
   // port and no recent heartbeat from an owner that is still building.
@@ -210,7 +194,8 @@ export async function claimOrReuse({ root = ROOT, file = INSTANCE,
   };
   const staleError = () => new Error('A stale guided launch could not be recovered. Check for another launcher using this checkout.');
   while (true) {
-    try { await publishRecord(file, record); }
+    // Exclusive publication of complete content: a crash never leaves an empty or partial record.
+    try { writePrivateFile(file, JSON.stringify(record), { exclusive: true }); }
     catch (error) {
       if (error.code !== 'EEXIST') throw error;
       const existing = await readRecord(file);
@@ -255,6 +240,9 @@ export async function claimOrReuse({ root = ROOT, file = INSTANCE,
       await releaseOwned(file, record);
       throw new Error('The dashboard port is occupied by an unverified process. No build was started.');
     }
+    // Only the owner of the checkout replaces saved files, so a running dashboard never loses a change.
+    try { protectPrivateFiles(secrets.filter(secret => secret !== file)); }
+    catch (error) { await releaseOwned(file, record); throw error; }
     // The heartbeat lets a concurrent launcher tell a still-building owner from a reused PID.
     const heartbeat = setInterval(() => {
       void readRecord(file).then(current => sameRecord(current, record)

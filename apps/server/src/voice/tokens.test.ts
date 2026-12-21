@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { MODERATION_LIMITS } from '@tcg-live/core';
 import { OpsConflictError, OpsInputError, OpsNotFoundError } from '../ops/errors.js';
 import { describeVoicePool } from './pool.js';
+import { onWindows, sharedWithEveryone, shareFolder } from '../../../../scripts/windows-acl-fixture.mjs';
 import { offlineHelperApi } from './helper-api.js';
 import { syntheticToken } from './testing.js';
 import { MemoryVoiceBotRegistry, tokenUserId, validateBotToken, VoiceBotTokenStore } from './tokens.js';
@@ -47,6 +48,18 @@ test('file store writes 0600 via temp+rename, lists summaries only and keeps tok
     assert.match(await readFile(file, 'utf8'), /bad/, 'an invalid file is left for the operator, not overwritten by reads');
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test('helper tokens saved in a folder other Windows accounts can read stay private to their owner',
+  { skip: !onWindows && 'Windows permissions only' }, async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'tcg-voice-'));
+    try {
+      shareFolder(directory);
+      const file = path.join(directory, 'data', 'voice-bots.json');
+      await new VoiceBotTokenStore(file, () => 42, offlineHelperApi()).add('Helper 1', syntheticToken());
+      assert.equal(sharedWithEveryone(file), false);
+      assert.deepEqual(await readdir(path.dirname(file)), ['voice-bots.json']);
+    } finally { await rm(directory, { recursive: true, force: true }); }
+  });
 
 test('memory registry enforces the helper limit; the pool lists main plus helpers without tokens', async () => {
   const registry = new MemoryVoiceBotRegistry(() => 1);

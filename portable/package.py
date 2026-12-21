@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(dir=cache) as tmp:
         else:
             shutil.copy2(src, dest)
     for rel in ['apps/server/dist','apps/server/assets','apps/server/package.json','apps/web/dist','database/migrations',
-                'scripts/guided-launch.mjs','scripts/dependencies.mjs','scripts/local-database.mjs',
+                'scripts/guided-launch.mjs','scripts/dependencies.mjs','scripts/local-database.mjs','scripts/private-files.mjs',
                 'portable/run.mjs','portable/bootstrap.mjs','portable/dashboard-check.mjs','portable/reopen.mjs','portable/updates.mjs','portable/release-public.pem','.env.example']:
         copy(rel)
     core = app / 'node_modules/@tcg-live/core'

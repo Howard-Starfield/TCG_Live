@@ -10,6 +10,8 @@ The launcher checks for a stable release at startup and once a day while open. C
 
 Choose **Quit TCG Live** from the tray icon and wait for the icon to disappear before copying the folder. The portable launcher stops the database it started. If you supplied a separate database or already had PostgreSQL running, manage that database separately. Back up the whole folder, including hidden files. It contains private Discord and database credentials.
 
+On Windows, only your account, Administrators and SYSTEM can open the files that hold credentials: `.env` (where you put the bot token), `.env.discord-token`, `data/guided-instance.json`, `data/voice-bots.json`, `data/local-database.json` and the older `.local/postgresql/credentials.json`. Every launch checks this and closes files that came from a copy or an older version. Keep the folder on an NTFS drive; launch stops with a message on a drive without permissions, such as exFAT. A copied folder works on another PC as before. If you move the drive itself to another PC, launch can stop because the files still belong to the old account; run the `icacls` command from the message once as administrator and start again.
+
 To adopt a source installation, first stop the bot and its database, back up the folder, then extract the release into that same folder and launch it once there. The launcher validates legacy database credentials at their original path and saves relative paths for subsequent moves.
 
 ## Windows source-folder startup
